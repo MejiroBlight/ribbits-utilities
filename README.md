@@ -11,14 +11,8 @@ KubeJS is optional. When installed, startup scripts can use the
 `kubejs/startup_scripts/ribbits_utilities.js`:
 
 ```js
-RibbitsUtilitiesConfig.setFishingPondMaxMotivation(30000)
-RibbitsUtilitiesConfig.setFishingPondTradeMotivationCost(1500)
 RibbitsUtilitiesConfig.setMusicLoopTicks(900)
-RibbitsUtilitiesConfig.setFishingPondMotivationDecayTicksPerPoint(4)
 RibbitsUtilitiesConfig.setFishingPondFishingIntervalTicks(1200)
-RibbitsUtilitiesConfig.setLowMotivationThresholdPercent(50)
-RibbitsUtilitiesConfig.setLowMotivationFishingSpeedPercent(50)
-RibbitsUtilitiesConfig.setPerformanceStandDailyCost(Item.of('minecraft:diamond', 2))
 
 RibbitsUtilitiesConfig.registerFishingPondTrade(
   'kubejs:amethyst_to_emerald',
@@ -30,17 +24,16 @@ RibbitsUtilitiesConfig.registerFishingPondTrade(
 ```
 
 Trade inputs are `ItemStack` arguments, so their counts define required
-quantities. Trade duration and fishing interval are in ticks. Motivation decay
-is specified as ticks per motivation point; low-motivation speed and threshold
-are percentages. `setMusicLoopTicks` changes the shared music loop duration and
-the time used for motivation recovery. The performance stand accepts cooked cod
-or cooked salmon by default; `setPerformanceStandDailyCost` replaces that with
-the specified item and stack count. Call `resetPerformanceStandDailyCost()` to
-restore the default.
+quantities. Trade duration and fishing interval are in ticks. Fishing ponds
+trade whenever a trade is selected and fish at a constant rate while not
+trading. `setMusicLoopTicks` changes the duration of one music loop; the default
+is 886 ticks. The default fishing interval is 1,200 ticks.
 
-Defaults are 24,000 maximum motivation, 2,400 motivation consumed per completed
-trade, an 886-tick music loop, 2 ticks per point of passive motivation decay, a
-1,200-tick fishing interval, and 50% low-motivation threshold and fishing speed.
+The performance stand does not consume fuel. Its settings control music and
+ambient sound volume, maximum performance loops, and a daily automatic
+performance time. Redstone input at its note block also starts a performance.
+Music and ambient sound settings apply within 16 blocks, and nearby Fishing
+Pond Ribbits join the band when the stand Ribbit starts performing.
 
 Trades can be removed by ID with `removeFishingPondTrade(id)`. The default trade
 and Ribbits profession offers can also be toggled with

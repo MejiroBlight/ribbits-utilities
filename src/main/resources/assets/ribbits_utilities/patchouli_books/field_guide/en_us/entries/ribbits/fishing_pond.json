@@ -9,7 +9,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "When no trade is running, the pond accumulates fishing progress while its motivation is above zero. Above 50% motivation, each fishing roll takes 60 seconds. At 50% or below, progress advances at half speed, taking 120 seconds per roll. At zero motivation, progress pauses and resumes later."
+      "text": "When no trade is running, the pond accumulates fishing progress and makes one fishing roll every 60 seconds by default."
     },
     {
       "type": "patchouli:text",

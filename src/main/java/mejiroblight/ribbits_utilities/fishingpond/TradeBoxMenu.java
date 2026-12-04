@@ -162,7 +162,7 @@ public class TradeBoxMenu extends AbstractContainerMenu {
     }
 
     public boolean junkHopperOutputEnabled() {
-        return progressData.get(3) != 0;
+        return progressData.get(2) != 0;
     }
 
     public int progress() {
@@ -171,14 +171,6 @@ public class TradeBoxMenu extends AbstractContainerMenu {
 
     public int duration() {
         return progressData.get(1);
-    }
-
-    public int motivation() {
-        return progressData.get(2);
-    }
-
-    public int maxMotivation() {
-        return progressData.get(4);
     }
 
     @Override

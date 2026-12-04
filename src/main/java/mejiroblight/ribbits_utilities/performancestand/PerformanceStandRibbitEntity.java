@@ -13,6 +13,7 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -30,13 +31,12 @@ public class PerformanceStandRibbitEntity extends RibbitEntity {
     private static final EntityDataAccessor<Float> AMBIENT_VOLUME =
             SynchedEntityData.defineId(PerformanceStandRibbitEntity.class, EntityDataSerializers.FLOAT);
 
-    private BlockPos barrelPos;
+    private BlockPos controlPos;
     private boolean musicRequested;
     private boolean musicGoalRunning;
     private boolean removingWithStand;
     private int musicGoalTicks;
     private int performanceLoops = 1;
-    private int instrumentSelection;
 
     public PerformanceStandRibbitEntity(EntityType<RibbitEntity> entityType, Level level) {
         super(entityType, level);
@@ -77,28 +77,27 @@ public class PerformanceStandRibbitEntity extends RibbitEntity {
         }
     }
 
-    void setStationBarrelPos(BlockPos pos) {
-        barrelPos = pos.immutable();
+    void setStationControlPos(BlockPos pos) {
+        controlPos = pos.immutable();
     }
 
-    BlockPos stationBarrelPos() {
-        return barrelPos;
+    BlockPos stationControlPos() {
+        return controlPos;
     }
 
-    void startPerformance(int loops, float volume, float ambientVolume, int instrumentSelection) {
+    void startPerformance(int loops, float volume, float ambientVolume) {
         if (musicGoalRunning || !isAlive()) {
             return;
         }
-        updatePerformanceSettings(loops, volume, ambientVolume, instrumentSelection);
+        updatePerformanceSettings(loops, volume, ambientVolume);
         setMasterRibbit(this);
         musicRequested = true;
     }
 
-    void updatePerformanceSettings(int loops, float volume, float ambientVolume, int instrumentSelection) {
+    void updatePerformanceSettings(int loops, float volume, float ambientVolume) {
         performanceLoops = Math.max(1, Math.min(10, loops));
         entityData.set(MUSIC_VOLUME, Math.max(0.0F, Math.min(1.0F, volume)));
         entityData.set(AMBIENT_VOLUME, Math.max(0.0F, Math.min(1.0F, ambientVolume)));
-        this.instrumentSelection = Math.floorMod(instrumentSelection, 5);
     }
 
     public float musicVolume() {
@@ -120,13 +119,12 @@ public class PerformanceStandRibbitEntity extends RibbitEntity {
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
-        if (barrelPos != null) {
-            tag.putLong("stand_barrel_pos", barrelPos.asLong());
+        if (controlPos != null) {
+            tag.putLong("stand_control_pos", controlPos.asLong());
         }
         tag.putInt("performance_loops", performanceLoops);
         tag.putFloat("music_volume", musicVolume());
         tag.putFloat("ambient_volume", ambientVolume());
-        tag.putInt("instrument_selection", instrumentSelection);
     }
 
     @Override
@@ -134,8 +132,8 @@ public class PerformanceStandRibbitEntity extends RibbitEntity {
         super.readAdditionalSaveData(tag);
         setNoAi(false);
         getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.0D);
-        if (tag.contains("stand_barrel_pos")) {
-            barrelPos = BlockPos.of(tag.getLong("stand_barrel_pos"));
+        if (tag.contains("stand_control_pos")) {
+            controlPos = BlockPos.of(tag.getLong("stand_control_pos"));
         }
         if (tag.contains("performance_loops")) {
             performanceLoops = Math.max(1, Math.min(10, tag.getInt("performance_loops")));
@@ -144,7 +142,6 @@ public class PerformanceStandRibbitEntity extends RibbitEntity {
         entityData.set(MUSIC_VOLUME, Math.max(0.0F, Math.min(1.0F, volume)));
         float ambient = tag.contains("ambient_volume") ? tag.getFloat("ambient_volume") : 1.0F;
         entityData.set(AMBIENT_VOLUME, Math.max(0.0F, Math.min(1.0F, ambient)));
-        instrumentSelection = Math.floorMod(tag.getInt("instrument_selection"), 5);
     }
 
     @Override
@@ -220,10 +217,13 @@ public class PerformanceStandRibbitEntity extends RibbitEntity {
             musicRequested = false;
             musicGoalTicks = 0;
             super.start();
-            musicGoalRunning = TriggeredRibbitMusic.start(
-                    PerformanceStandRibbitEntity.this, instrumentSelection);
+            musicGoalRunning = TriggeredRibbitMusic.start(PerformanceStandRibbitEntity.this);
             if (!musicGoalRunning) {
                 super.stop();
+            } else if (level() instanceof ServerLevel serverLevel
+                    && controlPos != null
+                    && serverLevel.getBlockEntity(controlPos) instanceof PerformanceStandBlockEntity stand) {
+                stand.inviteNearbyPonds(serverLevel);
             }
         }
 

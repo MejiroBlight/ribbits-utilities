@@ -43,11 +43,9 @@ public class FishingPondRibbitEntity extends RibbitEntity {
     private TriggeredMusicGoal triggeredMusicGoal;
     private boolean musicRequested;
     private boolean musicGoalRunning;
-    private boolean tradeInProgress;
     private boolean removingWithPond;
     private int musicGoalTicks;
     private int requestedPerformanceDurationTicks = RibbitsUtilitiesGameplayConfig.musicLoopTicks();
-    private int requestedInstrumentSelection;
     private boolean performanceStandMember;
 
     public FishingPondRibbitEntity(EntityType<RibbitEntity> entityType, Level level) {
@@ -96,31 +94,8 @@ public class FishingPondRibbitEntity extends RibbitEntity {
         return getPlayingInstrument();
     }
 
-    boolean hasMusicSessionPendingOrPlaying() {
-        return musicRequested || musicGoalRunning || getPlayingInstrument();
-    }
-
-    void setTradeInProgress(boolean tradeInProgress) {
-        if (this.tradeInProgress == tradeInProgress) {
-            return;
-        }
-
-        this.tradeInProgress = tradeInProgress;
-        if (tradeInProgress) {
-            musicRequested = false;
-            maracaHoldStarts.clear();
-            performanceStandMember = false;
-            requestedPerformanceDurationTicks = RibbitsUtilitiesGameplayConfig.musicLoopTicks();
-            requestedInstrumentSelection = 0;
-            entityData.set(MUSIC_VOLUME, 1.0F);
-            if (musicGoalRunning) {
-                triggeredMusicGoal.stop();
-            }
-        }
-    }
-
     public void forceJoinMusicFromPerformanceStand(
-            PerformanceStandRibbitEntity performer, int loops, float volume, int instrumentSelection) {
+            PerformanceStandRibbitEntity performer, int loops, float volume) {
         if (!isAlive() || !performer.isAlive()) {
             return;
         }
@@ -129,11 +104,9 @@ public class FishingPondRibbitEntity extends RibbitEntity {
         if (!alreadyJoined) {
             triggeredMusicGoal.stop();
         }
-        setTradeInProgress(false);
         requestedPerformanceDurationTicks = Math.max(1, Math.min(10, loops))
                 * RibbitsUtilitiesGameplayConfig.musicLoopTicks();
         performanceStandMember = true;
-        requestedInstrumentSelection = Math.floorMod(instrumentSelection, 5);
         entityData.set(MUSIC_VOLUME, Math.max(0.0F, Math.min(1.0F, volume)));
         setMasterRibbit(performer);
         if (!musicGoalRunning && !getPlayingInstrument()) {
@@ -149,16 +122,6 @@ public class FishingPondRibbitEntity extends RibbitEntity {
         return performanceStandMember;
     }
 
-    public void updatePerformanceStandSettings(int loops, float volume, int instrumentSelection) {
-        if (!performanceStandMember) {
-            return;
-        }
-        requestedPerformanceDurationTicks = Math.max(1, Math.min(10, loops))
-                * RibbitsUtilitiesGameplayConfig.musicLoopTicks();
-        requestedInstrumentSelection = Math.floorMod(instrumentSelection, 5);
-        entityData.set(MUSIC_VOLUME, Math.max(0.0F, Math.min(1.0F, volume)));
-    }
-
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
@@ -167,12 +130,6 @@ public class FishingPondRibbitEntity extends RibbitEntity {
     }
 
     private void updateMusicTriggers(ServerLevel level) {
-        if (tradeInProgress) {
-            musicRequested = false;
-            maracaHoldStarts.clear();
-            return;
-        }
-
         long gameTime = level.getGameTime();
         Set<UUID> usingMaracas = new HashSet<>();
         boolean maracaHeldLongEnough = false;
@@ -263,15 +220,13 @@ public class FishingPondRibbitEntity extends RibbitEntity {
 
         @Override
         public boolean canUse() {
-            return !tradeInProgress
-                    && musicRequested
+            return musicRequested
                     && (super.canUse() || (isAlive() && !isNoAi()));
         }
 
         @Override
         public boolean canContinueToUse() {
             return musicGoalRunning
-                    && !tradeInProgress
                     && musicGoalTicks < requestedPerformanceDurationTicks
                     && super.canContinueToUse();
         }
@@ -292,8 +247,7 @@ public class FishingPondRibbitEntity extends RibbitEntity {
             musicRequested = false;
             musicGoalTicks = 0;
             super.start();
-            musicGoalRunning = TriggeredRibbitMusic.start(
-                    FishingPondRibbitEntity.this, requestedInstrumentSelection);
+            musicGoalRunning = TriggeredRibbitMusic.start(FishingPondRibbitEntity.this);
             if (!musicGoalRunning) {
                 super.stop();
             }
@@ -315,7 +269,6 @@ public class FishingPondRibbitEntity extends RibbitEntity {
             musicGoalRunning = false;
             musicGoalTicks = 0;
             requestedPerformanceDurationTicks = RibbitsUtilitiesGameplayConfig.musicLoopTicks();
-            requestedInstrumentSelection = 0;
             performanceStandMember = false;
             entityData.set(MUSIC_VOLUME, 1.0F);
         }

@@ -123,14 +123,13 @@ dependencies {
     implementation "curse.maven:ribbits-622967:7355196"
     implementation "curse.maven:yungs-api-neoforge-1015100:6489137"
     implementation "curse.maven:geckolib-388172:6304958"
-    implementation "curse.maven:ldlib-626676:9866424"
     implementation "curse.maven:patchouli-306770:7730942"
     compileOnly "curse.maven:kubejs-238086:9396059"
     compileOnly "curse.maven:rhino-416294:8218748"
-    compileOnly "org.appliedenergistics.yoga:yoga:1.0.0"
-    compileOnly "dev.vfyjxf:taffy:1.1.5"
     localRuntime "curse.maven:kubejs-238086:9396059"
     localRuntime "curse.maven:rhino-416294:8218748"
+    // Keep Mejiro Core as a separate required mod; do not add it to jarJar.
+    implementation "mejiroblight:mejiro_core:${mejiro_core_version}"
 
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
@@ -168,8 +167,8 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
             mod_license            : mod_license,
             mod_version            : mod_version,
             ribbits_version        : ribbits_version,
-            ldlib2_version         : ldlib2_version,
             patchouli_version      : patchouli_version,
+            mejiro_core_version   : mejiro_core_version,
     ]
     inputs.properties replaceProperties
     expand replaceProperties

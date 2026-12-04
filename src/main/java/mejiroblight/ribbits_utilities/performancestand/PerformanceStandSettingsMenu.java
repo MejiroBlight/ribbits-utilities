@@ -13,15 +13,14 @@ import net.minecraft.world.item.ItemStack;
 
 public class PerformanceStandSettingsMenu extends AbstractContainerMenu {
     private final PerformanceStandBlockEntity stand;
-    private int selectedMonitorIndex;
-    private final int[] synchronizedValues = new int[16];
+    private final int[] synchronizedValues = new int[5];
     private final ContainerData settings = new ContainerData() {
         @Override
         public int get(int index) {
             if (stand.getLevel() == null || stand.getLevel().isClientSide) {
                 return synchronizedValues[index];
             }
-            return stand.settingsValue(index, selectedMonitorIndex);
+            return stand.settingsValue(index);
         }
 
         @Override
@@ -57,14 +56,7 @@ public class PerformanceStandSettingsMenu extends AbstractContainerMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int buttonId) {
-        if (buttonId == 0 || buttonId == 1) {
-            int count = stand.settingsValue(0, selectedMonitorIndex);
-            if (count > 0) {
-                selectedMonitorIndex = Math.floorMod(selectedMonitorIndex + (buttonId == 0 ? -1 : 1), count);
-            }
-        } else {
-            stand.changeSetting(buttonId, selectedMonitorIndex);
-        }
+        stand.changeSetting(buttonId);
         broadcastChanges();
         return true;
     }

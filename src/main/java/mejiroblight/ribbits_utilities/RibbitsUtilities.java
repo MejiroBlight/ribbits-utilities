@@ -9,9 +9,7 @@ import mejiroblight.ribbits_utilities.fishingpond.PondTradeSelectionMenu;
 import mejiroblight.ribbits_utilities.fishingpond.TradeBoxMenu;
 import mejiroblight.ribbits_utilities.item.RibbitEggItem;
 import mejiroblight.ribbits_utilities.music.MaracaTriggeredMusicGoal;
-import mejiroblight.ribbits_utilities.performancestand.PerformanceStandBarrelBlock;
 import mejiroblight.ribbits_utilities.performancestand.PerformanceStandBlockEntity;
-import mejiroblight.ribbits_utilities.performancestand.PerformanceStandFuelMenu;
 import mejiroblight.ribbits_utilities.performancestand.PerformanceStandNoteBlock;
 import mejiroblight.ribbits_utilities.performancestand.PerformanceStandRibbitEntity;
 import mejiroblight.ribbits_utilities.performancestand.PerformanceStandSettingsMenu;
@@ -56,7 +54,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.NoteBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -74,7 +71,6 @@ import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
-import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.IContainerFactory;
@@ -108,9 +104,6 @@ public class RibbitsUtilities {
     public static final DeferredBlock<FishingPondMarkerBlock> TRADE_BOX = BLOCKS.register("trade_box",
             () -> new FishingPondMarkerBlock(
                     BlockBehaviour.Properties.of().mapColor(MapColor.WOOD).strength(2.5F).sound(SoundType.WOOD)));
-    public static final DeferredBlock<PerformanceStandBarrelBlock> PERFORMANCE_STAND_BARREL =
-            BLOCKS.register("performance_stand_barrel",
-                    () -> new PerformanceStandBarrelBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BARREL)));
     public static final DeferredBlock<PerformanceStandNoteBlock> PERFORMANCE_STAND_NOTE_BLOCK =
             BLOCKS.register("performance_stand_note_block",
                     () -> new PerformanceStandNoteBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.NOTE_BLOCK)));
@@ -123,7 +116,7 @@ public class RibbitsUtilities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PerformanceStandBlockEntity>> PERFORMANCE_STAND_BLOCK_ENTITY =
             BLOCK_ENTITY_TYPES.register("performance_stand",
             () -> BlockEntityType.Builder.of(PerformanceStandBlockEntity::new,
-                    PERFORMANCE_STAND_BARREL.get()).build(null));
+                    PERFORMANCE_STAND_NOTE_BLOCK.get()).build(null));
 
     private static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
             DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
@@ -147,10 +140,6 @@ public class RibbitsUtilities {
     public static final DeferredHolder<MenuType<?>, MenuType<TradeBoxMenu>> TRADE_BOX_MENU =
             MENU_TYPES.register("trade_box",
                     () -> new MenuType<>((IContainerFactory<TradeBoxMenu>) TradeBoxMenu::new,
-                            FeatureFlags.DEFAULT_FLAGS));
-    public static final DeferredHolder<MenuType<?>, MenuType<PerformanceStandFuelMenu>> PERFORMANCE_STAND_FUEL_MENU =
-            MENU_TYPES.register("performance_stand_fuel",
-                    () -> new MenuType<>((IContainerFactory<PerformanceStandFuelMenu>) PerformanceStandFuelMenu::new,
                             FeatureFlags.DEFAULT_FLAGS));
     public static final DeferredHolder<MenuType<?>, MenuType<PerformanceStandSettingsMenu>> PERFORMANCE_STAND_SETTINGS_MENU =
             MENU_TYPES.register("performance_stand_settings",
@@ -190,6 +179,9 @@ public class RibbitsUtilities {
         ITEMS.register(modEventBus);
         // Register the Deferred Register to the mod event bus so tabs get registered
         CREATIVE_MODE_TABS.register(modEventBus);
+
+        FishingPondStructure.registerMultiblockHandlers();
+        PerformanceStandStructure.registerMultiblockHandlers();
 
         // Register ourselves for server and other game events we are interested in.
         // Note that this is necessary if and only if we want this class to respond directly to events.
@@ -308,19 +300,4 @@ public class RibbitsUtilities {
         LOGGER.info("HELLO from server starting");
     }
 
-    @SubscribeEvent
-    public void onBlockBreak(BlockEvent.BreakEvent event) {
-        Level level = (Level) event.getLevel();
-        boolean restored = FishingPondStructure.onBlockBroken(level, event.getPos(), event.getState());
-        boolean performanceStandRestored =
-                PerformanceStandStructure.onBlockBroken(level, event.getPos(), event.getState());
-        if (restored && event.getState().is(TRADE_BOX.get())) {
-            event.setCanceled(true);
-        }
-        if (performanceStandRestored
-                && (event.getState().is(PERFORMANCE_STAND_BARREL.get())
-                        || event.getState().is(PERFORMANCE_STAND_NOTE_BLOCK.get()))) {
-            event.setCanceled(true);
-        }
-    }
 }

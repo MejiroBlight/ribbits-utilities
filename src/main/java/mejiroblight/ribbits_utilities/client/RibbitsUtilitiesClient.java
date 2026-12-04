@@ -5,7 +5,6 @@ import mejiroblight.ribbits_utilities.fishingpond.FishingPondRibbitEntity;
 import mejiroblight.ribbits_utilities.fishingpond.PondTradeSelectionScreen;
 import mejiroblight.ribbits_utilities.fishingpond.TradeBoxScreen;
 import mejiroblight.ribbits_utilities.performancestand.PerformanceStandBlockEntity;
-import mejiroblight.ribbits_utilities.performancestand.PerformanceStandFuelScreen;
 import mejiroblight.ribbits_utilities.performancestand.PerformanceStandRibbitEntity;
 import mejiroblight.ribbits_utilities.performancestand.PerformanceStandSettingsScreen;
 
@@ -63,7 +62,6 @@ public class RibbitsUtilitiesClient {
     static void registerMenuScreens(RegisterMenuScreensEvent event) {
         event.register(RibbitsUtilities.POND_TRADE_MENU.get(), PondTradeSelectionScreen::new);
         event.register(RibbitsUtilities.TRADE_BOX_MENU.get(), TradeBoxScreen::new);
-        event.register(RibbitsUtilities.PERFORMANCE_STAND_FUEL_MENU.get(), PerformanceStandFuelScreen::new);
         event.register(RibbitsUtilities.PERFORMANCE_STAND_SETTINGS_MENU.get(), PerformanceStandSettingsScreen::new);
     }
 
@@ -101,10 +99,10 @@ public class RibbitsUtilitiesClient {
         }
         return Minecraft.getInstance().level.getEntitiesOfClass(
                         PerformanceStandRibbitEntity.class,
-                        ribbit.getBoundingBox().inflate(PerformanceStandBlockEntity.MONITOR_RANGE),
+                        ribbit.getBoundingBox().inflate(PerformanceStandBlockEntity.PERFORMANCE_RANGE),
                         stand -> stand.distanceToSqr(ribbit)
-                                <= (double) PerformanceStandBlockEntity.MONITOR_RANGE
-                                        * PerformanceStandBlockEntity.MONITOR_RANGE)
+                                <= (double) PerformanceStandBlockEntity.PERFORMANCE_RANGE
+                                        * PerformanceStandBlockEntity.PERFORMANCE_RANGE)
                 .stream()
                 .min(java.util.Comparator.comparingDouble(ribbit::distanceToSqr))
                 .orElse(null);
@@ -117,10 +115,10 @@ public class RibbitsUtilitiesClient {
         return Minecraft.getInstance().level.getEntitiesOfClass(
                         PerformanceStandRibbitEntity.class,
                         new net.minecraft.world.phys.AABB(x, y, z, x, y, z)
-                                .inflate(PerformanceStandBlockEntity.MONITOR_RANGE),
+                                .inflate(PerformanceStandBlockEntity.PERFORMANCE_RANGE),
                         stand -> stand.distanceToSqr(x, y, z)
-                                <= (double) PerformanceStandBlockEntity.MONITOR_RANGE
-                                        * PerformanceStandBlockEntity.MONITOR_RANGE)
+                                <= (double) PerformanceStandBlockEntity.PERFORMANCE_RANGE
+                                        * PerformanceStandBlockEntity.PERFORMANCE_RANGE)
                 .stream()
                 .min(java.util.Comparator.comparingDouble(stand -> stand.distanceToSqr(x, y, z)))
                 .orElse(null);

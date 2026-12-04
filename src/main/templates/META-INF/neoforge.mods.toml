@@ -94,16 +94,16 @@ Adds fishing ponds, trade boxes, performance stands, and Ribbit-specific content
     side="BOTH"
 
 [[dependencies.${mod_id}]]
-    modId="ldlib2"
+    modId="patchouli"
     type="required"
-    versionRange="[${ldlib2_version},)"
+    versionRange="[${patchouli_version},)"
     ordering="AFTER"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
-    modId="patchouli"
+    modId="mejiro_core"
     type="required"
-    versionRange="[${patchouli_version},)"
+    versionRange="[${mejiro_core_version},)"
     ordering="AFTER"
     side="BOTH"
 

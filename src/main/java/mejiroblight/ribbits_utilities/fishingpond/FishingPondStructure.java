@@ -1,7 +1,10 @@
 package mejiroblight.ribbits_utilities.fishingpond;
 
 import mejiroblight.ribbits_utilities.RibbitsUtilities;
+import mejiroblight.mejiro_core.multiblock.MultiblockPattern;
+import mejiroblight.mejiro_core.multiblock.MultiblockStructure;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.List;
 import java.util.UUID;
@@ -32,7 +35,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.core.particles.ParticleTypes;
 
-public final class FishingPondStructure {
+public final class FishingPondStructure extends MultiblockStructure {
     private static final String[][][] LAYERS = {
             {
                     {"L", "P", "P", "L"},
@@ -66,8 +69,6 @@ public final class FishingPondStructure {
             }
     };
 
-    private static final int ANCHOR_ROW = 1;
-    private static final int ANCHOR_COLUMN = 1;
     private static final Map<String, ResourceLocation> RIBBITS_BLOCKS = Map.of(
             "P", ResourceLocation.fromNamespaceAndPath("ribbits", "mossy_oak_planks"),
             "F", ResourceLocation.fromNamespaceAndPath("ribbits", "mossy_oak_planks_fence"),
@@ -75,24 +76,27 @@ public final class FishingPondStructure {
             "LA", ResourceLocation.fromNamespaceAndPath("ribbits", "swamp_lantern"),
             "B", ResourceLocation.fromNamespaceAndPath("ribbits", "brown_toadstool"),
             "R", ResourceLocation.fromNamespaceAndPath("ribbits", "red_toadstool"));
+    private static final FishingPondStructure INSTANCE = new FishingPondStructure();
 
     private FishingPondStructure() {
+        super(createPattern(), state -> state.is(RibbitsUtilities.TRADE_BOX.get()));
+    }
+
+    @Override
+    protected boolean onStructureBroken(Level level, MultiblockPattern.Candidate candidate) {
+        return restoreActiveStructure(level, candidate.anchor(), candidate.rotation(), null);
     }
 
     public static InteractionResult tryBuild(UseOnContext context) {
         Level level = context.getLevel();
         BlockPos anchor = context.getClickedPos();
-        if (!level.getBlockState(anchor).is(Blocks.AMETHYST_BLOCK)) {
-            return InteractionResult.PASS;
-        }
-
-        int rotation = findMatchingRotation(level, anchor);
+        int rotation = INSTANCE.findMatchingRotation(level, anchor);
         if (rotation < 0) {
             return InteractionResult.PASS;
         }
 
         if (!level.isClientSide) {
-            BlockPos tradeBoxPos = getPosition(anchor, rotation, 0, 3, 3);
+            BlockPos tradeBoxPos = INSTANCE.getPosition(anchor, rotation, 0, 3, 3);
             BlockState originalTradeBoxState = level.getBlockState(tradeBoxPos);
             BlockEntity originalTradeBox = level.getBlockEntity(tradeBoxPos);
             if (originalTradeBox == null) {
@@ -116,6 +120,7 @@ public final class FishingPondStructure {
             }
 
             tradeBoxData.configure(anchor, rotation, originalTradeBoxState, originalTradeBoxData);
+            INSTANCE.track(level, anchor, rotation);
 
             UUID pondRibbitUuid = spawnPondFisherman(level, anchor);
             if (pondRibbitUuid == null) {
@@ -134,15 +139,6 @@ public final class FishingPondStructure {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    private static int findMatchingRotation(Level level, BlockPos anchor) {
-        for (int rotation = 0; rotation < 4; rotation++) {
-            if (matchesStructure(level, anchor, rotation)) {
-                return rotation;
-            }
-        }
-        return -1;
-    }
-
     static boolean openTradeSelection(FishingPondRibbitEntity ribbit, ServerPlayer player) {
         if (!(ribbit.level() instanceof ServerLevel serverLevel)) {
             return false;
@@ -150,7 +146,7 @@ public final class FishingPondStructure {
 
         BlockPos anchor = BlockPos.containing(ribbit.position()).below();
         for (int rotation = 0; rotation < 4; rotation++) {
-            BlockPos tradeBoxPos = getPosition(anchor, rotation, 0, 3, 3);
+            BlockPos tradeBoxPos = INSTANCE.getPosition(anchor, rotation, 0, 3, 3);
             if (!(serverLevel.getBlockEntity(tradeBoxPos) instanceof FishingPondMarkerBlockEntity tradeBox)
                     || !ribbit.getUUID().equals(tradeBox.pondRibbitUuid())) {
                 continue;
@@ -192,7 +188,7 @@ public final class FishingPondStructure {
         }
         BlockPos anchor = BlockPos.containing(ribbit.position()).below();
         for (int rotation = 0; rotation < 4; rotation++) {
-            BlockPos markerPos = getPosition(anchor, rotation, 0, 3, 3);
+            BlockPos markerPos = INSTANCE.getPosition(anchor, rotation, 0, 3, 3);
             if (serverLevel.getBlockEntity(markerPos) instanceof FishingPondMarkerBlockEntity marker
                     && ribbit.getUUID().equals(marker.pondRibbitUuid())) {
                 return marker;
@@ -201,63 +197,22 @@ public final class FishingPondStructure {
         return null;
     }
 
-    private static boolean matchesStructure(Level level, BlockPos anchor, int rotation) {
-        for (int layer = 0; layer < LAYERS.length; layer++) {
-            for (int row = 0; row < LAYERS[layer].length; row++) {
-                for (int column = 0; column < LAYERS[layer][row].length; column++) {
-                    BlockPos pos = getPosition(anchor, rotation, layer, row, column);
-                    if (level.isOutsideBuildHeight(pos)
-                            || !matchesCell(LAYERS[layer][row][column], level.getBlockState(pos))) {
-                        return false;
-                    }
-                }
-            }
-        }
-        return true;
+    public static void registerMultiblockHandlers() {
+        INSTANCE.registerHandlers();
     }
 
-    static boolean isStructureIntact(Level level, BlockPos anchor, int rotation) {
-        for (int layer = 0; layer < LAYERS.length; layer++) {
-            for (int row = 0; row < LAYERS[layer].length; row++) {
-                for (int column = 0; column < LAYERS[layer][row].length; column++) {
-                    BlockPos pos = getPosition(anchor, rotation, layer, row, column);
-                    if (level.isOutsideBuildHeight(pos)
-                            || !matchesActiveCell(LAYERS[layer][row][column], level.getBlockState(pos))) {
-                        return false;
-                    }
-                }
-            }
-        }
-        return true;
+    static void track(Level level, BlockPos anchor, int rotation) {
+        INSTANCE.trackStructure(level, anchor, rotation);
     }
 
-    static void invalidate(Level level, BlockPos anchor, int rotation) {
-        restoreActiveStructure(level, anchor, rotation, null);
-    }
-
-    public static boolean onBlockBroken(Level level, BlockPos brokenPos, BlockState brokenState) {
-        if (level.isClientSide) {
+    @Override
+    protected boolean onStructureInvalidated(Level level, MultiblockPattern.Candidate candidate) {
+        BlockPos anchor = candidate.anchor();
+        int rotation = candidate.rotation();
+        if (removePondIfWaterMissing(level, anchor, rotation)) {
             return false;
         }
-
-        for (int rotation = 0; rotation < 4; rotation++) {
-            for (int layer = 0; layer < LAYERS.length; layer++) {
-                for (int row = 0; row < LAYERS[layer].length; row++) {
-                    for (int column = 0; column < LAYERS[layer][row].length; column++) {
-                        String cell = LAYERS[layer][row][column];
-                        if (cell.isEmpty() || !matchesActiveCell(cell, brokenState)) {
-                            continue;
-                        }
-
-                        BlockPos anchor = getAnchor(brokenPos, rotation, layer, row, column);
-                        if (restoreActiveStructure(level, anchor, rotation, null)) {
-                            return true;
-                        }
-                    }
-                }
-            }
-        }
-        return false;
+        return super.onStructureInvalidated(level, candidate);
     }
 
     static void onPondFishermanRemoved(FishingPondRibbitEntity ribbit) {
@@ -276,7 +231,7 @@ public final class FishingPondStructure {
 
     private static boolean restoreActiveStructure(
             Level level, BlockPos anchor, int rotation, FishingPondRibbitEntity removingRibbit) {
-        BlockPos tradeBoxPos = getPosition(anchor, rotation, 0, 3, 3);
+        BlockPos tradeBoxPos = INSTANCE.getPosition(anchor, rotation, 0, 3, 3);
         if (!level.getBlockState(tradeBoxPos).is(RibbitsUtilities.TRADE_BOX.get())) {
             return false;
         }
@@ -360,79 +315,23 @@ public final class FishingPondStructure {
         }
     }
 
-    private static void restoreBlock(Level level, BlockPos pos, BlockState state, CompoundTag data) {
-        level.setBlock(pos, state, Block.UPDATE_ALL);
-        BlockEntity restoredEntity = BlockEntity.loadStatic(pos, state, data, level.registryAccess());
-        if (restoredEntity == null) {
-            RibbitsUtilities.LOGGER.error("Failed to restore block entity at {}", pos);
-            return;
-        }
-        level.setBlockEntity(restoredEntity);
-    }
-
-    private static boolean matchesActiveCell(String cell, BlockState state) {
-        return switch (cell) {
-            case "BA" -> state.is(Blocks.BARREL) || state.is(RibbitsUtilities.TRADE_BOX.get());
-            default -> matchesCell(cell, state);
-        };
-    }
-
-    private static boolean matchesCell(String cell, BlockState state) {
-        if (cell.isEmpty()) {
-            return state.isAir();
-        }
-
-        return switch (cell) {
-            case "A" -> state.is(Blocks.AMETHYST_BLOCK);
-            case "L" -> state.is(BlockTags.LOGS);
-            case "W" -> state.is(Blocks.WATER) && state.getFluidState().isSource();
-            case "BA" -> state.is(Blocks.BARREL);
-            default -> {
-                ResourceLocation expectedBlock = RIBBITS_BLOCKS.get(cell);
-                yield expectedBlock != null
-                        && expectedBlock.equals(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
-            }
-        };
-    }
-
-    private static BlockPos getAnchor(BlockPos pos, int rotation, int layer, int row, int column) {
-        BlockPos offset = getPosition(BlockPos.ZERO, rotation, layer, row, column);
-        return pos.subtract(offset);
-    }
-
-    private static BlockPos getPosition(BlockPos anchor, int rotation, int layer, int row, int column) {
-        int x = column - ANCHOR_COLUMN;
-        int z = row - ANCHOR_ROW;
-        int rotatedX;
-        int rotatedZ;
-
-        switch (rotation) {
-            case 1 -> {
-                rotatedX = -z;
-                rotatedZ = x;
-            }
-            case 2 -> {
-                rotatedX = -x;
-                rotatedZ = -z;
-            }
-            case 3 -> {
-                rotatedX = z;
-                rotatedZ = -x;
-            }
-            default -> {
-                rotatedX = x;
-                rotatedZ = z;
-            }
-        }
-
-        return anchor.offset(rotatedX, layer, rotatedZ);
+    private static MultiblockPattern createPattern() {
+        Map<String, MultiblockPattern.CellMatcher> matchers = new HashMap<>();
+        matchers.put("A", (state, active) -> state.is(Blocks.AMETHYST_BLOCK));
+        matchers.put("L", (state, active) -> state.is(BlockTags.LOGS));
+        matchers.put("W", (state, active) -> state.is(Blocks.WATER) && state.getFluidState().isSource());
+        matchers.put("BA", (state, active) ->
+                state.is(Blocks.BARREL) || (active && state.is(RibbitsUtilities.TRADE_BOX.get())));
+        RIBBITS_BLOCKS.forEach((cell, block) -> matchers.put(
+                cell, (state, active) -> block.equals(BuiltInRegistries.BLOCK.getKey(state.getBlock()))));
+        return new MultiblockPattern(LAYERS, 1, 1, matchers);
     }
 
     static BlockPos getWaterPosition(BlockPos anchor, int rotation, int waterIndex) {
         return switch (waterIndex) {
-            case 0 -> getPosition(anchor, rotation, 0, 1, 2);
-            case 1 -> getPosition(anchor, rotation, 0, 2, 1);
-            case 2 -> getPosition(anchor, rotation, 0, 2, 2);
+            case 0 -> INSTANCE.getPosition(anchor, rotation, 0, 1, 2);
+            case 1 -> INSTANCE.getPosition(anchor, rotation, 0, 2, 1);
+            case 2 -> INSTANCE.getPosition(anchor, rotation, 0, 2, 2);
             default -> throw new IllegalArgumentException("Invalid fishing pond water index: " + waterIndex);
         };
     }

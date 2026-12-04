@@ -30,39 +30,11 @@ public final class RibbitsUtilitiesKubeJS {
         FishingPondTradeCatalog.setRibbitTradesEnabled(enabled);
     }
 
-    public static void setFishingPondMaxMotivation(int value) {
-        RibbitsUtilitiesGameplayConfig.setMaxMotivation(value);
-    }
-
-    public static void setFishingPondTradeMotivationCost(int value) {
-        RibbitsUtilitiesGameplayConfig.setTradeMotivationCost(value);
-    }
-
     public static void setMusicLoopTicks(int value) {
         RibbitsUtilitiesGameplayConfig.setMusicLoopTicks(value);
     }
 
-    public static void setFishingPondMotivationDecayTicksPerPoint(int value) {
-        RibbitsUtilitiesGameplayConfig.setMotivationDecayTicksPerPoint(value);
-    }
-
     public static void setFishingPondFishingIntervalTicks(int value) {
         RibbitsUtilitiesGameplayConfig.setFishingIntervalTicks(value);
-    }
-
-    public static void setLowMotivationThresholdPercent(int value) {
-        RibbitsUtilitiesGameplayConfig.setLowMotivationThresholdPercent(value);
-    }
-
-    public static void setLowMotivationFishingSpeedPercent(int value) {
-        RibbitsUtilitiesGameplayConfig.setLowMotivationFishingSpeedPercent(value);
-    }
-
-    public static void setPerformanceStandDailyCost(ItemStack cost) {
-        RibbitsUtilitiesGameplayConfig.setPerformanceStandDailyCost(cost);
-    }
-
-    public static void resetPerformanceStandDailyCost() {
-        RibbitsUtilitiesGameplayConfig.resetPerformanceStandDailyCost();
     }
 }

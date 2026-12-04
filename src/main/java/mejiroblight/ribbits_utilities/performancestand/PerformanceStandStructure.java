@@ -1,7 +1,10 @@
 package mejiroblight.ribbits_utilities.performancestand;
 
 import mejiroblight.ribbits_utilities.RibbitsUtilities;
+import mejiroblight.mejiro_core.multiblock.MultiblockPattern;
+import mejiroblight.mejiro_core.multiblock.MultiblockStructure;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -32,12 +35,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.tags.BlockTags;
 
-public final class PerformanceStandStructure {
+public final class PerformanceStandStructure extends MultiblockStructure {
     private static final String[][][] LAYERS = {
             {
                     {"L", "P", "L"},
                     {"P", "A", "P"},
-                    {"N", "P", "BA"}
+                    {"N", "P", "L"}
             },
             {
                     {"F", "", "F"},
@@ -56,75 +59,60 @@ public final class PerformanceStandStructure {
             }
     };
 
-    private static final int ANCHOR_ROW = 1;
-    private static final int ANCHOR_COLUMN = 1;
     private static final Map<String, ResourceLocation> RIBBITS_BLOCKS = Map.of(
             "P", ResourceLocation.fromNamespaceAndPath("ribbits", "mossy_oak_planks"),
             "F", ResourceLocation.fromNamespaceAndPath("ribbits", "mossy_oak_planks_fence"),
             "LA", ResourceLocation.fromNamespaceAndPath("ribbits", "swamp_lantern"),
             "B", ResourceLocation.fromNamespaceAndPath("ribbits", "brown_toadstool"));
+    private static final PerformanceStandStructure INSTANCE = new PerformanceStandStructure();
 
     private PerformanceStandStructure() {
+        super(
+                createPattern(),
+                state -> state.is(RibbitsUtilities.PERFORMANCE_STAND_NOTE_BLOCK.get()));
+    }
+
+    @Override
+    protected boolean onStructureBroken(Level level, MultiblockPattern.Candidate candidate) {
+        return restoreActiveStructure(level, candidate.anchor(), candidate.rotation(), null);
     }
 
     public static InteractionResult tryBuild(UseOnContext context) {
         Level level = context.getLevel();
         BlockPos anchor = context.getClickedPos();
-        if (!level.getBlockState(anchor).is(Blocks.AMETHYST_BLOCK)) {
-            return InteractionResult.PASS;
-        }
-
-        int rotation = findMatchingRotation(level, anchor);
+        int rotation = INSTANCE.findMatchingRotation(level, anchor);
         if (rotation < 0) {
             return InteractionResult.PASS;
         }
 
         if (!level.isClientSide) {
-            BlockPos barrelPos = getPosition(anchor, rotation, 0, 2, 2);
-            BlockPos notePos = getPosition(anchor, rotation, 0, 2, 0);
-            BlockState originalBarrelState = level.getBlockState(barrelPos);
+            BlockPos notePos = INSTANCE.getPosition(anchor, rotation, 0, 2, 0);
             BlockState originalNoteState = level.getBlockState(notePos);
-            BlockEntity originalBarrel = level.getBlockEntity(barrelPos);
             BlockEntity originalNote = level.getBlockEntity(notePos);
-            if (originalBarrel == null) {
-                RibbitsUtilities.LOGGER.error("Performance stand barrel has no block entity at {}", barrelPos);
-                return InteractionResult.FAIL;
-            }
-
-            CompoundTag originalBarrelData = originalBarrel.saveWithFullMetadata(level.registryAccess());
             CompoundTag originalNoteData = originalNote == null
                     ? null
                     : originalNote.saveWithFullMetadata(level.registryAccess());
-            BlockState barrelState = copyMatchingProperties(
-                    originalBarrelState, RibbitsUtilities.PERFORMANCE_STAND_BARREL.get().defaultBlockState());
             BlockState noteState = copyMatchingProperties(
                     originalNoteState, RibbitsUtilities.PERFORMANCE_STAND_NOTE_BLOCK.get().defaultBlockState());
-            boolean barrelReplaced = level.setBlock(
-                    barrelPos, barrelState, Block.UPDATE_ALL);
-            boolean noteReplaced = level.setBlock(notePos, noteState, Block.UPDATE_ALL);
-
-            if (!barrelReplaced || !noteReplaced) {
-                restoreBlock(level, barrelPos, originalBarrelState, originalBarrelData);
+            if (!level.setBlock(notePos, noteState, Block.UPDATE_ALL)) {
                 restoreBlock(level, notePos, originalNoteState, originalNoteData);
                 return InteractionResult.FAIL;
             }
 
-            if (!(level.getBlockEntity(barrelPos) instanceof PerformanceStandBlockEntity stand)) {
-                restoreBlock(level, barrelPos, originalBarrelState, originalBarrelData);
+            if (!(level.getBlockEntity(notePos) instanceof PerformanceStandBlockEntity stand)) {
                 restoreBlock(level, notePos, originalNoteState, originalNoteData);
-                RibbitsUtilities.LOGGER.error("Performance stand block entity was not created at {}", barrelPos);
+                RibbitsUtilities.LOGGER.error("Performance stand block entity was not created at {}", notePos);
                 return InteractionResult.FAIL;
             }
 
-            UUID ribbitUuid = spawnStandRibbit(level, anchor, barrelPos);
+            UUID ribbitUuid = spawnStandRibbit(level, anchor, notePos);
             if (ribbitUuid == null) {
-                restoreBlock(level, barrelPos, originalBarrelState, originalBarrelData);
                 restoreBlock(level, notePos, originalNoteState, originalNoteData);
                 RibbitsUtilities.LOGGER.error("Failed to spawn the performance stand ribbit at {}", anchor);
                 return InteractionResult.FAIL;
             }
-            stand.configure(anchor, rotation, originalBarrelState, originalBarrelData,
-                    originalNoteState, originalNoteData, ribbitUuid);
+            stand.configure(anchor, rotation, originalNoteState, originalNoteData, ribbitUuid);
+            INSTANCE.track(level, anchor, rotation);
 
             Player player = context.getPlayer();
             if (player != null && !player.getAbilities().instabuild) {
@@ -135,28 +123,12 @@ public final class PerformanceStandStructure {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    public static boolean onBlockBroken(Level level, BlockPos brokenPos, BlockState brokenState) {
-        if (level.isClientSide) {
-            return false;
-        }
+    public static void registerMultiblockHandlers() {
+        INSTANCE.registerHandlers();
+    }
 
-        for (int rotation = 0; rotation < 4; rotation++) {
-            for (int layer = 0; layer < LAYERS.length; layer++) {
-                for (int row = 0; row < 3; row++) {
-                    for (int column = 0; column < 3; column++) {
-                        String cell = LAYERS[layer][row][column];
-                        if (cell.isEmpty() || !matchesActiveCell(cell, brokenState)) {
-                            continue;
-                        }
-                        BlockPos anchor = getAnchor(brokenPos, rotation, layer, row, column);
-                        if (restoreActiveStructure(level, anchor, rotation, null)) {
-                            return true;
-                        }
-                    }
-                }
-            }
-        }
-        return false;
+    static void track(Level level, BlockPos anchor, int rotation) {
+        INSTANCE.trackStructure(level, anchor, rotation);
     }
 
     static void onRedstoneTriggered(Level level, BlockPos notePos) {
@@ -164,12 +136,11 @@ public final class PerformanceStandStructure {
             return;
         }
         for (int rotation = 0; rotation < 4; rotation++) {
-            BlockPos anchor = getAnchor(notePos, rotation, 0, 2, 0);
-            if (!getPosition(anchor, rotation, 0, 2, 0).equals(notePos)) {
+            BlockPos anchor = INSTANCE.getAnchor(notePos, rotation, 0, 2, 0);
+            if (!INSTANCE.getPosition(anchor, rotation, 0, 2, 0).equals(notePos)) {
                 continue;
             }
-            BlockPos barrelPos = getPosition(anchor, rotation, 0, 2, 2);
-            if (level.getBlockEntity(barrelPos) instanceof PerformanceStandBlockEntity stand
+            if (level.getBlockEntity(notePos) instanceof PerformanceStandBlockEntity stand
                     && stand.matchesStructure(anchor, rotation)) {
                 stand.requestPerformance();
                 return;
@@ -177,52 +148,40 @@ public final class PerformanceStandStructure {
         }
     }
 
-    static boolean isStructureIntact(Level level, BlockPos anchor, int rotation) {
-        for (int layer = 0; layer < LAYERS.length; layer++) {
-            for (int row = 0; row < 3; row++) {
-                for (int column = 0; column < 3; column++) {
-                    BlockPos pos = getPosition(anchor, rotation, layer, row, column);
-                    if (level.isOutsideBuildHeight(pos)
-                            || !matchesActiveCell(LAYERS[layer][row][column], level.getBlockState(pos))) {
-                        return false;
-                    }
-                }
-            }
-        }
-        return true;
-    }
-
-    static void invalidate(Level level, BlockPos anchor, int rotation) {
-        restoreActiveStructure(level, anchor, rotation, null);
-    }
-
     static boolean openSettings(PerformanceStandRibbitEntity ribbit, ServerPlayer player) {
-        BlockPos barrelPos = ribbit.stationBarrelPos();
-        if (barrelPos == null
-                || !(player.level().getBlockEntity(barrelPos) instanceof PerformanceStandBlockEntity stand)
+        BlockPos controlPos = ribbit.stationControlPos();
+        if (controlPos == null
+                || !(player.level().getBlockEntity(controlPos) instanceof PerformanceStandBlockEntity stand)
                 || !ribbit.getUUID().equals(stand.ribbitUuid())) {
             return false;
         }
 
+        return openSettings(controlPos, player);
+    }
+
+    static boolean openSettings(BlockPos controlPos, ServerPlayer player) {
+        if (!(player.level().getBlockEntity(controlPos) instanceof PerformanceStandBlockEntity stand)) {
+            return false;
+        }
         player.openMenu(
                 new SimpleMenuProvider(
                         (containerId, inventory, menuPlayer) ->
                                 new PerformanceStandSettingsMenu(containerId, inventory, stand),
                         Component.translatable("gui.ribbits_utilities.performance_stand_settings")),
-                buffer -> buffer.writeBlockPos(barrelPos));
+                buffer -> buffer.writeBlockPos(controlPos));
         return true;
     }
 
     static BlockPos getNotePosition(BlockPos anchor, int rotation) {
-        return getPosition(anchor, rotation, 0, 2, 0);
+        return INSTANCE.getPosition(anchor, rotation, 0, 2, 0);
     }
 
     static void onStandRibbitRemoved(PerformanceStandRibbitEntity ribbit) {
-        if (ribbit.level().isClientSide || ribbit.stationBarrelPos() == null) {
+        if (ribbit.level().isClientSide || ribbit.stationControlPos() == null) {
             return;
         }
-        BlockPos barrelPos = ribbit.stationBarrelPos();
-        if (ribbit.level().getBlockEntity(barrelPos) instanceof PerformanceStandBlockEntity stand
+        BlockPos controlPos = ribbit.stationControlPos();
+        if (ribbit.level().getBlockEntity(controlPos) instanceof PerformanceStandBlockEntity stand
                 && stand.anchor() != null) {
             restoreActiveStructure(ribbit.level(), stand.anchor(), stand.rotation(), ribbit);
         }
@@ -230,11 +189,9 @@ public final class PerformanceStandStructure {
 
     private static boolean restoreActiveStructure(
             Level level, BlockPos anchor, int rotation, PerformanceStandRibbitEntity removingRibbit) {
-        BlockPos barrelPos = getPosition(anchor, rotation, 0, 2, 2);
-        BlockPos notePos = getPosition(anchor, rotation, 0, 2, 0);
-        if (!level.getBlockState(barrelPos).is(RibbitsUtilities.PERFORMANCE_STAND_BARREL.get())
-                || !level.getBlockState(notePos).is(RibbitsUtilities.PERFORMANCE_STAND_NOTE_BLOCK.get())
-                || !(level.getBlockEntity(barrelPos) instanceof PerformanceStandBlockEntity stand)
+        BlockPos notePos = INSTANCE.getPosition(anchor, rotation, 0, 2, 0);
+        if (!level.getBlockState(notePos).is(RibbitsUtilities.PERFORMANCE_STAND_NOTE_BLOCK.get())
+                || !(level.getBlockEntity(notePos) instanceof PerformanceStandBlockEntity stand)
                 || !stand.matchesStructure(anchor, rotation)
                 || (removingRibbit != null && !removingRibbit.getUUID().equals(stand.ribbitUuid()))) {
             return false;
@@ -245,13 +202,11 @@ public final class PerformanceStandStructure {
         } else {
             dropStandEgg(level, removingRibbit.getX(), removingRibbit.getY(), removingRibbit.getZ());
         }
-        stand.dropFuel();
-        restoreBlock(level, barrelPos, stand.originalBarrelState(), stand.originalBarrelData());
         restoreBlock(level, notePos, stand.originalNoteState(), stand.originalNoteData());
         return true;
     }
 
-    private static UUID spawnStandRibbit(Level level, BlockPos anchor, BlockPos barrelPos) {
+    private static UUID spawnStandRibbit(Level level, BlockPos anchor, BlockPos controlPos) {
         Entity entity = RibbitsUtilities.PERFORMANCE_STAND_RIBBIT.get().create(level);
         if (!(entity instanceof PerformanceStandRibbitEntity ribbit)) {
             if (entity != null) {
@@ -265,7 +220,7 @@ public final class PerformanceStandStructure {
         }
 
         ribbit.setPos(anchor.getX() + 0.5D, anchor.getY() + 1.0D, anchor.getZ() + 0.5D);
-        ribbit.setStationBarrelPos(barrelPos);
+        ribbit.setStationControlPos(controlPos);
         ribbit.finalizeSpawn(
                 serverLevel,
                 serverLevel.getCurrentDifficultyAt(ribbit.blockPosition()),
@@ -310,55 +265,6 @@ public final class PerformanceStandStructure {
         }
     }
 
-    private static boolean matchesStructure(Level level, BlockPos anchor, int rotation) {
-        for (int layer = 0; layer < LAYERS.length; layer++) {
-            for (int row = 0; row < 3; row++) {
-                for (int column = 0; column < 3; column++) {
-                    BlockPos pos = getPosition(anchor, rotation, layer, row, column);
-                    if (level.isOutsideBuildHeight(pos)
-                            || !matchesCell(LAYERS[layer][row][column], level.getBlockState(pos))) {
-                        return false;
-                    }
-                }
-            }
-        }
-        return true;
-    }
-
-    private static int findMatchingRotation(Level level, BlockPos anchor) {
-        for (int rotation = 0; rotation < 4; rotation++) {
-            if (matchesStructure(level, anchor, rotation)) {
-                return rotation;
-            }
-        }
-        return -1;
-    }
-
-    private static boolean matchesActiveCell(String cell, BlockState state) {
-        return switch (cell) {
-            case "BA" -> state.is(Blocks.BARREL) || state.is(RibbitsUtilities.PERFORMANCE_STAND_BARREL.get());
-            case "N" -> state.is(Blocks.NOTE_BLOCK) || state.is(RibbitsUtilities.PERFORMANCE_STAND_NOTE_BLOCK.get());
-            default -> matchesCell(cell, state);
-        };
-    }
-
-    private static boolean matchesCell(String cell, BlockState state) {
-        if (cell.isEmpty()) {
-            return state.isAir();
-        }
-        return switch (cell) {
-            case "A" -> state.is(Blocks.AMETHYST_BLOCK);
-            case "L" -> state.is(BlockTags.LOGS);
-            case "BA" -> state.is(Blocks.BARREL);
-            case "N" -> state.is(Blocks.NOTE_BLOCK);
-            default -> {
-                ResourceLocation expected = RIBBITS_BLOCKS.get(cell);
-                yield expected != null
-                        && expected.equals(BuiltInRegistries.BLOCK.getKey(state.getBlock()));
-            }
-        };
-    }
-
     private static BlockState copyMatchingProperties(BlockState source, BlockState target) {
         for (Property<?> property : source.getProperties()) {
             if (target.hasProperty(property)) {
@@ -373,31 +279,14 @@ public final class PerformanceStandStructure {
         return target.setValue(property, source.getValue(property));
     }
 
-    private static void restoreBlock(Level level, BlockPos pos, BlockState state, CompoundTag data) {
-        level.setBlock(pos, state, Block.UPDATE_ALL);
-        if (data == null) {
-            return;
-        }
-        BlockEntity restoredEntity = BlockEntity.loadStatic(pos, state, data, level.registryAccess());
-        if (restoredEntity == null) {
-            RibbitsUtilities.LOGGER.error("Failed to restore block entity at {}", pos);
-            return;
-        }
-        level.setBlockEntity(restoredEntity);
-    }
-
-    private static BlockPos getAnchor(BlockPos pos, int rotation, int layer, int row, int column) {
-        return pos.subtract(getPosition(BlockPos.ZERO, rotation, layer, row, column));
-    }
-
-    private static BlockPos getPosition(BlockPos anchor, int rotation, int layer, int row, int column) {
-        int x = column - ANCHOR_COLUMN;
-        int z = row - ANCHOR_ROW;
-        return switch (rotation) {
-            case 1 -> anchor.offset(-z, layer, x);
-            case 2 -> anchor.offset(-x, layer, -z);
-            case 3 -> anchor.offset(z, layer, -x);
-            default -> anchor.offset(x, layer, z);
-        };
+    private static MultiblockPattern createPattern() {
+        Map<String, MultiblockPattern.CellMatcher> matchers = new HashMap<>();
+        matchers.put("A", (state, active) -> state.is(Blocks.AMETHYST_BLOCK));
+        matchers.put("L", (state, active) -> state.is(BlockTags.LOGS));
+        matchers.put("N", (state, active) ->
+                state.is(Blocks.NOTE_BLOCK) || (active && state.is(RibbitsUtilities.PERFORMANCE_STAND_NOTE_BLOCK.get())));
+        RIBBITS_BLOCKS.forEach((cell, block) -> matchers.put(
+                cell, (state, active) -> block.equals(BuiltInRegistries.BLOCK.getKey(state.getBlock()))));
+        return new MultiblockPattern(LAYERS, 1, 1, matchers);
     }
 }

@@ -1,19 +1,19 @@
 {
   "name": "Performance Stand",
   "category": "ribbits_utilities:ribbits",
-  "icon": "ribbits_utilities:performance_stand_barrel",
+  "icon": "ribbits_utilities:performance_stand_note_block",
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Build the structure below, then use a Ribbit Egg on its center amethyst block. The feeder barrel accepts cooked cod or cooked salmon. One fish is consumed per Minecraft day to fuel the stand for that day."
+      "text": "Build the structure below, then use a Ribbit Egg on its center amethyst block. The stand does not consume fuel."
     },
     {
       "type": "patchouli:text",
-      "text": "Interact with the Performance Stand Ribbit to open its settings. You can adjust volume, loop count, instruments, and ambient sound volume. Pond instruments are configured separately for each monitored pond."
+      "text": "Interact with the Performance Stand Ribbit or note block to open its settings. Set the music and Ribbit ambient volumes and maximum loop count for performances within 16 blocks."
     },
     {
       "type": "patchouli:text",
-      "text": "Power the note block with redstone or configure the stand's daily schedule to start a performance. A nearby player can also hold a maraca and shake it continuously for 3 seconds to trigger one."
+      "text": "A redstone signal at the note block or the configured daily schedule starts a performance. When the stand Ribbit begins, nearby Fishing Pond Ribbits within 16 blocks join its band."
     },
     {
       "type": "patchouli:multiblock",
@@ -25,14 +25,13 @@
           ["BBB", "BBB", "BBB"],
           ["F F", " T ", "F F"],
           ["F F", "   ", "F F"],
-          ["LPN", "P0P", "LPQ"]
+          ["LPN", "P0P", "LPL"]
         ],
         "mapping": {
           "0": "minecraft:amethyst_block",
           "L": "#minecraft:logs",
           "P": "ribbits:mossy_oak_planks",
           "N": "minecraft:note_block",
-          "Q": "minecraft:barrel",
           "F": "ribbits:mossy_oak_planks_fence",
           "T": "ribbits:swamp_lantern",
           "B": "ribbits:brown_toadstool"

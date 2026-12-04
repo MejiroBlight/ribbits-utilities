@@ -38,8 +38,6 @@ import net.minecraft.world.phys.Vec3;
 import java.util.UUID;
 
 public class FishingPondMarkerBlockEntity extends BlockEntity implements WorldlyContainer {
-    private static final int FISHING_PROGRESS_SCALE = 100;
-
     private static final int INPUT_SLOT_COUNT = FishingPondTrade.MAX_INGREDIENTS;
     private static final int OUTPUT_SLOT = INPUT_SLOT_COUNT;
     private static final int TRADE_SLOT_COUNT = INPUT_SLOT_COUNT + 1;
@@ -62,11 +60,7 @@ public class FishingPondMarkerBlockEntity extends BlockEntity implements Worldly
             return switch (index) {
                 case 0 -> progress;
                 case 1 -> durationTicks;
-                case 2 -> motivation;
-                case 3 -> junkHopperOutputEnabled ? 1 : 0;
-                case 4 -> level != null && level.isClientSide
-                        ? syncedMaxMotivation
-                        : RibbitsUtilitiesGameplayConfig.maxMotivation();
+                case 2 -> junkHopperOutputEnabled ? 1 : 0;
                 default -> 0;
             };
         }
@@ -76,9 +70,7 @@ public class FishingPondMarkerBlockEntity extends BlockEntity implements Worldly
             switch (index) {
                 case 0 -> progress = value;
                 case 1 -> durationTicks = Math.max(0, Math.min(value, Short.MAX_VALUE));
-                case 2 -> motivation = Math.max(0, Math.min(value, RibbitsUtilitiesGameplayConfig.maxMotivation()));
-                case 3 -> junkHopperOutputEnabled = value != 0;
-                case 4 -> syncedMaxMotivation = Math.max(1, Math.min(value, Short.MAX_VALUE));
+                case 2 -> junkHopperOutputEnabled = value != 0;
                 default -> {
                 }
             }
@@ -86,19 +78,13 @@ public class FishingPondMarkerBlockEntity extends BlockEntity implements Worldly
 
         @Override
         public int getCount() {
-            return 5;
+            return 3;
         }
     };
     private FishingPondTrade selectedTrade;
     private int progress;
     private int durationTicks;
-    private int motivation;
-    private int motivationDecayRemainder;
-    private int motivationRecoveryRemainder;
     private int fishingProgress;
-    private int fishingProgressRemainder;
-    private int syncedMaxMotivation = 24_000;
-    private long lastMotivationGameTime = Long.MIN_VALUE;
     private boolean junkHopperOutputEnabled;
 
     private static int[] createOutputAndJunkSlots() {
@@ -123,10 +109,6 @@ public class FishingPondMarkerBlockEntity extends BlockEntity implements Worldly
         this.rotation = rotation;
         this.originalTradeBoxState = originalTradeBoxState;
         this.originalTradeBoxData = originalTradeBoxData.copy();
-        motivation = 0;
-        motivationDecayRemainder = 0;
-        motivationRecoveryRemainder = 0;
-        lastMotivationGameTime = level == null ? Long.MIN_VALUE : level.getGameTime();
         setChanged();
     }
 
@@ -191,10 +173,6 @@ public class FishingPondMarkerBlockEntity extends BlockEntity implements Worldly
         setChanged();
     }
 
-    public int motivation() {
-        return motivation;
-    }
-
     void selectTrade(FishingPondTrade trade) {
         if (selectedTrade != null && selectedTrade.id().equals(trade.id())) {
             return;
@@ -228,7 +206,6 @@ public class FishingPondMarkerBlockEntity extends BlockEntity implements Worldly
         }
         progress = 0;
         fishingProgress = 0;
-        fishingProgressRemainder = 0;
         markInventoryChanged();
     }
 
@@ -312,7 +289,7 @@ public class FishingPondMarkerBlockEntity extends BlockEntity implements Worldly
     }
 
     private boolean matchesTradeInput(int slot, ItemStack stack) {
-        if (selectedTrade == null || motivation <= 0 || stack.isEmpty()
+        if (selectedTrade == null || stack.isEmpty()
                 || slot < 0 || slot >= selectedTrade.requirements().size()) {
             return false;
         }
@@ -353,37 +330,22 @@ public class FishingPondMarkerBlockEntity extends BlockEntity implements Worldly
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, FishingPondMarkerBlockEntity blockEntity) {
         if (blockEntity.anchor != null) {
-            if (FishingPondStructure.removePondIfWaterMissing(level, blockEntity.anchor, blockEntity.rotation)) {
-                return;
-            }
-            if (!FishingPondStructure.isStructureIntact(level, blockEntity.anchor, blockEntity.rotation)) {
-                FishingPondStructure.invalidate(level, blockEntity.anchor, blockEntity.rotation);
-                return;
-            }
+            FishingPondStructure.track(level, blockEntity.anchor, blockEntity.rotation);
         }
 
         boolean wasProcessing = blockEntity.isProcessing();
-        blockEntity.updateMotivation(level);
         if (blockEntity.selectedTrade == null || !blockEntity.canAcceptNextResult()
-                || blockEntity.motivation <= 0
-                || blockEntity.isPondRibbitMusicActive(level)
                 || !blockEntity.hasCompleteInputs()) {
-            blockEntity.setPondRibbitTradeInProgress(level, false);
             if (blockEntity.progress != 0) {
                 blockEntity.progress = 0;
-                if (blockEntity.progress == 0) {
-                    blockEntity.markInventoryChanged();
-                } else {
-                    blockEntity.setChanged();
-                }
+                blockEntity.markInventoryChanged();
             }
-            if (!wasProcessing && blockEntity.motivation > 0 && level instanceof ServerLevel serverLevel) {
+            if (!wasProcessing && level instanceof ServerLevel serverLevel) {
                 blockEntity.advanceFishing(serverLevel);
             }
             return;
         }
 
-        blockEntity.setPondRibbitTradeInProgress(level, true);
         blockEntity.progress++;
         if (blockEntity.progress >= blockEntity.selectedTrade.durationTicks()) {
             for (int slot = 0; slot < blockEntity.selectedTrade.requirements().size(); slot++) {
@@ -393,8 +355,6 @@ public class FishingPondMarkerBlockEntity extends BlockEntity implements Worldly
                     blockEntity.items.set(slot, ItemStack.EMPTY);
                 }
             }
-            blockEntity.motivation = Math.max(
-                    0, blockEntity.motivation - RibbitsUtilitiesGameplayConfig.tradeMotivationCost());
             ItemStack result = blockEntity.selectedTrade.result();
             ItemStack output = blockEntity.items.get(OUTPUT_SLOT);
             if (output.isEmpty()) {
@@ -405,7 +365,6 @@ public class FishingPondMarkerBlockEntity extends BlockEntity implements Worldly
             level.playSound(
                     null, pos, SoundEvents.FISHING_BOBBER_RETRIEVE, SoundSource.NEUTRAL, 1.0F, 1.0F);
             blockEntity.progress = 0;
-            blockEntity.setPondRibbitTradeInProgress(level, false);
             blockEntity.markInventoryChanged();
         } else {
             blockEntity.setChanged();
@@ -417,18 +376,9 @@ public class FishingPondMarkerBlockEntity extends BlockEntity implements Worldly
     }
 
     private void advanceFishing(ServerLevel serverLevel) {
-        int maxMotivation = RibbitsUtilitiesGameplayConfig.maxMotivation();
-        int lowMotivationThreshold =
-                maxMotivation * RibbitsUtilitiesGameplayConfig.lowMotivationThresholdPercent() / 100;
-        int speedPercent = motivation <= lowMotivationThreshold
-                ? RibbitsUtilitiesGameplayConfig.lowMotivationFishingSpeedPercent()
-                : 100;
-        int accumulatedProgress = fishingProgressRemainder + speedPercent;
-        fishingProgress += accumulatedProgress / FISHING_PROGRESS_SCALE;
-        fishingProgressRemainder = accumulatedProgress % FISHING_PROGRESS_SCALE;
+        fishingProgress++;
         if (fishingProgress >= RibbitsUtilitiesGameplayConfig.fishingIntervalTicks()) {
             fishingProgress = 0;
-            fishingProgressRemainder = 0;
             rollFishingLoot(serverLevel);
         }
         setChanged();
@@ -501,13 +451,6 @@ public class FishingPondMarkerBlockEntity extends BlockEntity implements Worldly
         level.sendParticles(ParticleTypes.SPLASH, x, surfaceY, z, 4, 0.12D, 0.02D, 0.12D, 0.02D);
     }
 
-    private void setPondRibbitTradeInProgress(Level level, boolean tradeInProgress) {
-        if (level instanceof ServerLevel serverLevel && pondRibbitUuid != null
-                && serverLevel.getEntity(pondRibbitUuid) instanceof FishingPondRibbitEntity ribbit) {
-            ribbit.setTradeInProgress(tradeInProgress);
-        }
-    }
-
     private boolean hasCompleteInputs() {
         if (selectedTrade == null) {
             return false;
@@ -541,64 +484,6 @@ public class FishingPondMarkerBlockEntity extends BlockEntity implements Worldly
         return ItemStack.isSameItemSameComponents(output, result)
                 && (long) output.getCount() + result.getCount()
                         <= Math.min(output.getMaxStackSize(), result.getMaxStackSize());
-    }
-
-    private boolean isPondRibbitMusicActive(Level level) {
-        return level instanceof ServerLevel serverLevel
-                && pondRibbitUuid != null
-                && serverLevel.getEntity(pondRibbitUuid) instanceof FishingPondRibbitEntity ribbit
-                && ribbit.hasMusicSessionPendingOrPlaying();
-    }
-
-    private void updateMotivation(Level level) {
-        int maxMotivation = RibbitsUtilitiesGameplayConfig.maxMotivation();
-        motivation = Math.min(motivation, maxMotivation);
-        long currentGameTime = level.getGameTime();
-        if (lastMotivationGameTime == Long.MIN_VALUE) {
-            lastMotivationGameTime = currentGameTime;
-            return;
-        }
-
-        long elapsed = Math.max(0, currentGameTime - lastMotivationGameTime);
-        lastMotivationGameTime = currentGameTime;
-        boolean playingMusic = false;
-        if (level instanceof ServerLevel serverLevel && pondRibbitUuid != null) {
-            if (serverLevel.getEntity(pondRibbitUuid) instanceof FishingPondRibbitEntity ribbit) {
-                playingMusic = ribbit.isPlayingMusicSession();
-            }
-        }
-
-        if (playingMusic) {
-            long activeTicks = Math.min(elapsed, 1);
-            int recoveryScale = RibbitsUtilitiesGameplayConfig.musicLoopTicks();
-            long scaledRecoveryPerTick = maxMotivation;
-            long scaledRecovery = activeTicks * scaledRecoveryPerTick + motivationRecoveryRemainder;
-            motivation = (int) Math.min(
-                    maxMotivation,
-                    motivation + scaledRecovery / recoveryScale);
-            motivationRecoveryRemainder = motivation == maxMotivation
-                    ? 0
-                    : (int) (scaledRecovery % recoveryScale);
-            motivationDecayRemainder = 0;
-        } else if (!isProcessing()) {
-            motivationRecoveryRemainder = 0;
-            long decayTicks = elapsed + motivationDecayRemainder;
-            int decayScale = RibbitsUtilitiesGameplayConfig.motivationDecayTicksPerPoint();
-            long decay = decayTicks / decayScale;
-            motivationDecayRemainder = (int) (decayTicks % decayScale);
-            motivation = (int) Math.max(
-                    0, motivation - Math.min(decay, maxMotivation));
-            if (motivation == 0) {
-                motivationDecayRemainder = 0;
-            }
-        } else {
-            motivationDecayRemainder = 0;
-            motivationRecoveryRemainder = 0;
-        }
-
-        if (elapsed > 0 && currentGameTime % 20 == 0) {
-            setChanged();
-        }
     }
 
     private void dropInputs() {
@@ -645,16 +530,8 @@ public class FishingPondMarkerBlockEntity extends BlockEntity implements Worldly
             tag.put("selected_trade", selectedTrade.save(registries));
         }
         tag.putInt("progress", progress);
-        tag.putInt("motivation", motivation);
         tag.putInt("fishing_progress", fishingProgress);
-        tag.putInt("fishing_progress_remainder", fishingProgressRemainder);
-        tag.putInt("fishing_progress_scale", FISHING_PROGRESS_SCALE);
         tag.putBoolean("junk_hopper_output_enabled", junkHopperOutputEnabled);
-        tag.putInt("motivation_decay_remainder", motivationDecayRemainder);
-        tag.putInt("motivation_decay_scale", RibbitsUtilitiesGameplayConfig.motivationDecayTicksPerPoint());
-        tag.putInt("motivation_recovery_remainder", motivationRecoveryRemainder);
-        tag.putInt("motivation_recovery_scale", RibbitsUtilitiesGameplayConfig.musicLoopTicks());
-        tag.putLong("last_motivation_game_time", lastMotivationGameTime);
         if (pondRibbitUuid != null) {
             tag.putUUID("pond_ribbit_uuid", pondRibbitUuid);
         }
@@ -697,38 +574,8 @@ public class FishingPondMarkerBlockEntity extends BlockEntity implements Worldly
                 : null;
         durationTicks = selectedTrade == null ? 0 : selectedTrade.durationTicks();
         progress = selectedTrade == null ? 0 : Math.max(0, Math.min(tag.getInt("progress"), durationTicks));
-        int maxMotivation = RibbitsUtilitiesGameplayConfig.maxMotivation();
-        int loopTicks = RibbitsUtilitiesGameplayConfig.musicLoopTicks();
-        int decayScale = RibbitsUtilitiesGameplayConfig.motivationDecayTicksPerPoint();
         int fishingInterval = RibbitsUtilitiesGameplayConfig.fishingIntervalTicks();
-        motivation = Math.max(0, Math.min(tag.getInt("motivation"), maxMotivation));
         fishingProgress = Math.max(0, Math.min(tag.getInt("fishing_progress"), fishingInterval - 1));
-        int savedFishingScale = Math.max(1, tag.getInt("fishing_progress_scale"));
-        int savedDecayScale = Math.max(1, tag.getInt("motivation_decay_scale"));
-        int savedRecoveryScale = Math.max(1, tag.getInt("motivation_recovery_scale"));
-        if (!tag.contains("fishing_progress_scale")) {
-            savedFishingScale = 2;
-        }
-        if (!tag.contains("motivation_decay_scale")) {
-            savedDecayScale = 2;
-        }
-        if (!tag.contains("motivation_recovery_scale")) {
-            savedRecoveryScale = 886;
-        }
-        fishingProgressRemainder = rescaleRemainder(
-                tag.getInt("fishing_progress_remainder"), savedFishingScale, FISHING_PROGRESS_SCALE);
         junkHopperOutputEnabled = tag.getBoolean("junk_hopper_output_enabled");
-        motivationDecayRemainder =
-                rescaleRemainder(tag.getInt("motivation_decay_remainder"), savedDecayScale, decayScale);
-        motivationRecoveryRemainder =
-                rescaleRemainder(tag.getInt("motivation_recovery_remainder"), savedRecoveryScale, loopTicks);
-        lastMotivationGameTime = tag.contains("last_motivation_game_time")
-                ? tag.getLong("last_motivation_game_time")
-                : Long.MIN_VALUE;
-    }
-
-    private static int rescaleRemainder(int remainder, int sourceScale, int targetScale) {
-        int boundedRemainder = Math.max(0, Math.min(remainder, sourceScale - 1));
-        return (int) Math.min(targetScale - 1, (long) boundedRemainder * targetScale / sourceScale);
     }
 }

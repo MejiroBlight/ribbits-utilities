@@ -11,9 +11,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.DataSlot;
-import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.ItemStack;
 
 public class PondTradeSelectionMenu extends AbstractContainerMenu {
@@ -26,7 +24,6 @@ public class PondTradeSelectionMenu extends AbstractContainerMenu {
     private final FishingPondMarkerBlockEntity blockEntity;
     private final List<FishingPondTrade> trades;
     private final DataSlot selectedIndex = DataSlot.standalone();
-    private final ContainerData progressData;
     private int committedSelectedIndex;
 
     public PondTradeSelectionMenu(int containerId, Inventory inventory, RegistryFriendlyByteBuf buffer) {
@@ -45,9 +42,7 @@ public class PondTradeSelectionMenu extends AbstractContainerMenu {
         selectedIndex.set(normalizeSelectionIndex(buffer.readVarInt(), trades.size()));
         committedSelectedIndex = selectedIndex.get();
         blockEntity = getBlockEntity(inventory, tradeBoxPos);
-        progressData = blockEntity == null ? new SimpleContainerData(5) : blockEntity.progressData();
         addDataSlot(selectedIndex);
-        addDataSlots(progressData);
     }
 
     public PondTradeSelectionMenu(
@@ -60,11 +55,9 @@ public class PondTradeSelectionMenu extends AbstractContainerMenu {
         this.tradeBoxPos = blockEntity.getBlockPos();
         this.blockEntity = blockEntity;
         this.trades = List.copyOf(trades);
-        this.progressData = blockEntity.progressData();
         this.selectedIndex.set(normalizeSelectionIndex(selectedIndex, trades.size()));
         committedSelectedIndex = this.selectedIndex.get();
         addDataSlot(this.selectedIndex);
-        addDataSlots(progressData);
     }
 
     private static FishingPondMarkerBlockEntity getBlockEntity(Inventory inventory, BlockPos pos) {
@@ -84,14 +77,6 @@ public class PondTradeSelectionMenu extends AbstractContainerMenu {
 
     public int committedSelectedIndex() {
         return committedSelectedIndex;
-    }
-
-    public int motivation() {
-        return progressData.get(2);
-    }
-
-    public int maxMotivation() {
-        return progressData.get(4);
     }
 
     public int tradeCount() {
