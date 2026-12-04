@@ -28,6 +28,9 @@ sourceSets.main.resources {
 
 repositories {
     // Add here additional repositories if required by some of the dependencies below.
+    maven {
+        url = "https://www.cursemaven.com"
+    }
 }
 
 base {
@@ -116,6 +119,12 @@ configurations {
 }
 
 dependencies {
+    implementation "curse.maven:ribbits-622967:7355196"
+    implementation "curse.maven:yungs-api-neoforge-1015100:6489137"
+    implementation "curse.maven:geckolib-388172:6304958"
+    implementation "curse.maven:ldlib-626676:9866424"
+    implementation "curse.maven:patchouli-306770:7730942"
+
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
     // compileOnly "mezz.jei:jei-${mc_version}-common-api:${jei_version}"
@@ -151,6 +160,9 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
             mod_name               : mod_name,
             mod_license            : mod_license,
             mod_version            : mod_version,
+            ribbits_version        : ribbits_version,
+            ldlib2_version         : ldlib2_version,
+            patchouli_version      : patchouli_version,
     ]
     inputs.properties replaceProperties
     expand replaceProperties

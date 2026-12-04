@@ -1,0 +1,13 @@
+{
+  "itemGroup.ribbits_utilities": "Example Mod Tab",
+  "block.ribbits_utilities.example_block": "Example Block",
+  "item.ribbits_utilities.example_item": "Example Item",
+
+  "ribbits_utilities.configuration.title": "Example Mod Configs",
+  "ribbits_utilities.configuration.section.ribbits_utilities.common.toml": "Example Mod Configs",
+  "ribbits_utilities.configuration.section.ribbits_utilities.common.toml.title": "Example Mod Configs",
+  "ribbits_utilities.configuration.items": "Item List",
+  "ribbits_utilities.configuration.logDirtBlock": "Log Dirt Block",
+  "ribbits_utilities.configuration.magicNumberIntroduction": "Magic Number Text",
+  "ribbits_utilities.configuration.magicNumber": "Magic Number"
+}

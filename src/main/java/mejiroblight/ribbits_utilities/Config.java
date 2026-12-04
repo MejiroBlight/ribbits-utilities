@@ -1,4 +1,4 @@
-package com.example.examplemod;
+package mejiroblight.ribbits_utilities;
 
 import java.util.List;
 import java.util.Set;
