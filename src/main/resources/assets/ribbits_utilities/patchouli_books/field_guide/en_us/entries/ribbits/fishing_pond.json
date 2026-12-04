@@ -1,0 +1,47 @@
+{
+  "name": "Fishing Pond",
+  "category": "ribbits_utilities:ribbits",
+  "icon": "ribbits_utilities:trade_box",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Build the structure below, then use a Ribbit Egg on its center amethyst block. The Fishing Pond Ribbit can run trades through the trade box. Items can be moved into and out of the trade box with hoppers while a trade is running."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "When no trade is running, the pond accumulates fishing progress while its motivation is above zero. Above 50% motivation, each fishing roll takes 60 seconds. At 50% or below, progress advances at half speed, taking 120 seconds per roll. At zero motivation, progress pauses and resumes later."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Fish items from fishing rolls are discarded; other loot is stored in the Junk Box tab. Enable Hopper Extraction there to let a hopper pull items from the junk storage."
+    },
+    {
+      "type": "patchouli:multiblock",
+      "name": "Fishing Pond Structure",
+      "enable_visualize": true,
+      "text": "Use Visualize to preview the layout in the world. Place your cursor on the marked center block, which is the amethyst block, and use the Ribbit Egg there. The structure can face any horizontal direction.",
+      "multiblock": {
+        "pattern": [
+          ["    ", " RR ", " RR ", "    "],
+          ["BBBB", "BBBB", "BBBB", "BBBB"],
+          ["LT L", "    ", "    ", "F  F"],
+          ["LFFL", "F   ", "  Y ", "F  F"],
+          ["LPPL", "P0WP", "PWWP", "LPPQ"]
+        ],
+        "mapping": {
+          "0": "minecraft:amethyst_block",
+          "L": "#minecraft:logs",
+          "P": "ribbits:mossy_oak_planks",
+          "W": "minecraft:water[level=0]",
+          "Q": "minecraft:barrel",
+          "F": "ribbits:mossy_oak_planks_fence",
+          "Y": "ribbits:giant_lilypad",
+          "T": "ribbits:swamp_lantern",
+          "B": "ribbits:brown_toadstool",
+          "R": "ribbits:red_toadstool"
+        },
+        "symmetrical": false
+      }
+    }
+  ]
+}

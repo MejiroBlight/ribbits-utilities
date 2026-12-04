@@ -1,0 +1,43 @@
+{
+  "name": "演奏台",
+  "category": "ribbits_utilities:ribbits",
+  "icon": "ribbits_utilities:performance_stand_barrel",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "下記の構造を組み立て、中央のアメジストブロックへリビッツの卵を使用します。餌箱の樽には焼き鱈または焼き鮭を入れます。1日に1匹を消費し、その日の演奏に使用します。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "演奏台リビッツに話しかけると設定画面を開けます。音量、ループ数、楽器、環境音量を設定でき、釣り堀ごとに楽器を個別指定できます。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "ノートブロックにレッドストーン信号を送るか、毎日の自動演奏を設定すると演奏を開始できます。近くでマラカスを3秒間振り続けても演奏を開始できます。"
+    },
+    {
+      "type": "patchouli:multiblock",
+      "name": "演奏台の構造",
+      "enable_visualize": true,
+      "text": "「可視化」でゲーム内に配置を表示できます。中央のマークはアメジストブロックです。そこへカーソルを合わせ、リビッツの卵を使用してください。水平方向はどの向きでも組み立てられます。",
+      "multiblock": {
+        "pattern": [
+          ["BBB", "BBB", "BBB"],
+          ["F F", " T ", "F F"],
+          ["F F", "   ", "F F"],
+          ["LPN", "P0P", "LPQ"]
+        ],
+        "mapping": {
+          "0": "minecraft:amethyst_block",
+          "L": "#minecraft:logs",
+          "P": "ribbits:mossy_oak_planks",
+          "N": "minecraft:note_block",
+          "Q": "minecraft:barrel",
+          "F": "ribbits:mossy_oak_planks_fence",
+          "T": "ribbits:swamp_lantern",
+          "B": "ribbits:brown_toadstool"
+        }
+      }
+    }
+  ]
+}

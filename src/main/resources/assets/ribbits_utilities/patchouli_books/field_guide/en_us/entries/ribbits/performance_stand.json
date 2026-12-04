@@ -1,0 +1,43 @@
+{
+  "name": "Performance Stand",
+  "category": "ribbits_utilities:ribbits",
+  "icon": "ribbits_utilities:performance_stand_barrel",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Build the structure below, then use a Ribbit Egg on its center amethyst block. The feeder barrel accepts cooked cod or cooked salmon. One fish is consumed per Minecraft day to fuel the stand for that day."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Interact with the Performance Stand Ribbit to open its settings. You can adjust volume, loop count, instruments, and ambient sound volume. Pond instruments are configured separately for each monitored pond."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Power the note block with redstone or configure the stand's daily schedule to start a performance. A nearby player can also hold a maraca and shake it continuously for 3 seconds to trigger one."
+    },
+    {
+      "type": "patchouli:multiblock",
+      "name": "Performance Stand Structure",
+      "enable_visualize": true,
+      "text": "Use Visualize to preview the layout in the world. Place your cursor on the marked center block, which is the amethyst block, and use the Ribbit Egg there. The structure can face any horizontal direction.",
+      "multiblock": {
+        "pattern": [
+          ["BBB", "BBB", "BBB"],
+          ["F F", " T ", "F F"],
+          ["F F", "   ", "F F"],
+          ["LPN", "P0P", "LPQ"]
+        ],
+        "mapping": {
+          "0": "minecraft:amethyst_block",
+          "L": "#minecraft:logs",
+          "P": "ribbits:mossy_oak_planks",
+          "N": "minecraft:note_block",
+          "Q": "minecraft:barrel",
+          "F": "ribbits:mossy_oak_planks_fence",
+          "T": "ribbits:swamp_lantern",
+          "B": "ribbits:brown_toadstool"
+        }
+      }
+    }
+  ]
+}

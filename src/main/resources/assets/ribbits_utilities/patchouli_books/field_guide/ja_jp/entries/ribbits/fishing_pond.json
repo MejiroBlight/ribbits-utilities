@@ -1,0 +1,47 @@
+{
+  "name": "釣り堀",
+  "category": "ribbits_utilities:ribbits",
+  "icon": "ribbits_utilities:trade_box",
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "下記の構造を組み立て、中央のアメジストブロックへリビッツの卵を使用します。釣り堀リビッツは取引箱を使って取引を行います。取引中もホッパーによる取引箱への搬入・搬出が可能です。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "取引中でない間、やる気が0より大きければ釣り進行度が貯まります。やる気が50%を超えている場合は60秒ごと、50%以下では進行速度が半分になり120秒ごとに釣りの抽選が1回行われます。やる気が0の間は進行度が停止し、回復すると続きから進みます。"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "釣りの抽選で魚系アイテムが出た場合は破棄され、それ以外の戦利品は「ガラクタ箱」タブに保管されます。ホッパーで搬出するには、同タブの「ホッパー搬出」を有効にしてください。"
+    },
+    {
+      "type": "patchouli:multiblock",
+      "name": "釣り堀の構造",
+      "enable_visualize": true,
+      "text": "「可視化」でゲーム内に配置を表示できます。中央のマークはアメジストブロックです。そこへカーソルを合わせ、リビッツの卵を使用してください。水平方向はどの向きでも組み立てられます。",
+      "multiblock": {
+        "pattern": [
+          ["    ", " RR ", " RR ", "    "],
+          ["BBBB", "BBBB", "BBBB", "BBBB"],
+          ["LT L", "    ", "    ", "F  F"],
+          ["LFFL", "F   ", "  Y ", "F  F"],
+          ["LPPL", "P0WP", "PWWP", "LPPQ"]
+        ],
+        "mapping": {
+          "0": "minecraft:amethyst_block",
+          "L": "#minecraft:logs",
+          "P": "ribbits:mossy_oak_planks",
+          "W": "minecraft:water[level=0]",
+          "Q": "minecraft:barrel",
+          "F": "ribbits:mossy_oak_planks_fence",
+          "Y": "ribbits:giant_lilypad",
+          "T": "ribbits:swamp_lantern",
+          "B": "ribbits:brown_toadstool",
+          "R": "ribbits:red_toadstool"
+        },
+        "symmetrical": false
+      }
+    }
+  ]
+}

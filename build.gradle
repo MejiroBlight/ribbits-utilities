@@ -27,6 +27,7 @@ sourceSets.main.resources {
 }
 
 repositories {
+    mavenCentral()
     // Add here additional repositories if required by some of the dependencies below.
     maven {
         url = "https://www.cursemaven.com"
@@ -124,6 +125,12 @@ dependencies {
     implementation "curse.maven:geckolib-388172:6304958"
     implementation "curse.maven:ldlib-626676:9866424"
     implementation "curse.maven:patchouli-306770:7730942"
+    compileOnly "curse.maven:kubejs-238086:9396059"
+    compileOnly "curse.maven:rhino-416294:8218748"
+    compileOnly "org.appliedenergistics.yoga:yoga:1.0.0"
+    compileOnly "dev.vfyjxf:taffy:1.1.5"
+    localRuntime "curse.maven:kubejs-238086:9396059"
+    localRuntime "curse.maven:rhino-416294:8218748"
 
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime

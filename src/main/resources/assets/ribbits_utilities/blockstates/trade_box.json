@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "ribbits_utilities:block/trade_box"
+    }
+  }
+}

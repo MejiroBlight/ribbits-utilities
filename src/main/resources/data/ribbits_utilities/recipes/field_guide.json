@@ -1,0 +1,12 @@
+{
+  "type": "patchouli:shapeless_book_recipe",
+  "ingredients": [
+    {
+      "item": "minecraft:book"
+    },
+    {
+      "item": "ribbits:giant_lilypad"
+    }
+  ],
+  "book": "ribbits_utilities:field_guide"
+}

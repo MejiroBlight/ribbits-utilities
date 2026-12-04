@@ -1,25 +1,50 @@
+# Ribbits Utilities
 
-Installation information
-=======
+A NeoForge 1.21.1 add-on for Ribbits, adding fishing ponds, trade boxes,
+performance stands, and a Ribbits field guide. Its screens are built with
+LDLib2. Ribbits, LDLib2, and Patchouli are required dependencies.
 
-This template repository can be directly cloned to get you started with a new
-mod. Simply create a new repository cloned from this one, by following the
-instructions provided by [GitHub](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-repository-from-a-template).
+## KubeJS integration
 
-Once you have your clone, simply open the repository in the IDE of your choice. The usual recommendation for an IDE is either IntelliJ IDEA or Eclipse.
+KubeJS is optional. When installed, startup scripts can use the
+`RibbitsUtilitiesConfig` binding. For example, save this as
+`kubejs/startup_scripts/ribbits_utilities.js`:
 
-If at any point you are missing libraries in your IDE, or you've run into problems you can
-run `gradlew --refresh-dependencies` to refresh the local cache. `gradlew clean` to reset everything 
-{this does not affect your code} and then start the process again.
+```js
+RibbitsUtilitiesConfig.setFishingPondMaxMotivation(30000)
+RibbitsUtilitiesConfig.setFishingPondTradeMotivationCost(1500)
+RibbitsUtilitiesConfig.setMusicLoopTicks(900)
+RibbitsUtilitiesConfig.setFishingPondMotivationDecayTicksPerPoint(4)
+RibbitsUtilitiesConfig.setFishingPondFishingIntervalTicks(1200)
+RibbitsUtilitiesConfig.setLowMotivationThresholdPercent(50)
+RibbitsUtilitiesConfig.setLowMotivationFishingSpeedPercent(50)
+RibbitsUtilitiesConfig.setPerformanceStandDailyCost(Item.of('minecraft:diamond', 2))
 
-Mapping Names:
-============
-By default, the MDK is configured to use the official mapping names from Mojang for methods and fields 
-in the Minecraft codebase. These names are covered by a specific license. All modders should be aware of this
-license. For the latest license text, refer to the mapping file itself, or the reference copy here:
-https://github.com/NeoForged/NeoForm/blob/main/Mojang.md
+RibbitsUtilitiesConfig.registerFishingPondTrade(
+  'kubejs:amethyst_to_emerald',
+  200,
+  Item.of('minecraft:emerald', 2),
+  Item.of('minecraft:amethyst_shard', 4),
+  Item.of('minecraft:coal', 1)
+)
+```
 
-Additional Resources: 
-==========
-Community Documentation: https://docs.neoforged.net/  
-NeoForged Discord: https://discord.neoforged.net/
+Trade inputs are `ItemStack` arguments, so their counts define required
+quantities. Trade duration and fishing interval are in ticks. Motivation decay
+is specified as ticks per motivation point; low-motivation speed and threshold
+are percentages. `setMusicLoopTicks` changes the shared music loop duration and
+the time used for motivation recovery. The performance stand accepts cooked cod
+or cooked salmon by default; `setPerformanceStandDailyCost` replaces that with
+the specified item and stack count. Call `resetPerformanceStandDailyCost()` to
+restore the default.
+
+Defaults are 24,000 maximum motivation, 2,400 motivation consumed per completed
+trade, an 886-tick music loop, 2 ticks per point of passive motivation decay, a
+1,200-tick fishing interval, and 50% low-motivation threshold and fishing speed.
+
+Trades can be removed by ID with `removeFishingPondTrade(id)`. The default trade
+and Ribbits profession offers can also be toggled with
+`setDefaultFishingPondTradeEnabled(boolean)` and
+`setRibbitProfessionTradesEnabled(boolean)`.
+`clearRegisteredFishingPondTrades()` clears trades added through this KubeJS
+API.
