@@ -1,6 +1,7 @@
 plugins {
     id 'java-library'
     id 'maven-publish'
+    id 'org.jetbrains.kotlin.jvm' version '2.2.20'
     id 'net.neoforged.moddev' version '2.0.149'
     id 'idea'
 }
@@ -28,6 +29,10 @@ sourceSets.main.resources {
 
 repositories {
     mavenCentral()
+    maven {
+        name = 'Kotlin for Forge'
+        url = 'https://thedarkcolour.github.io/KotlinForForge/'
+    }
     // Add here additional repositories if required by some of the dependencies below.
     maven {
         url = "https://www.cursemaven.com"
@@ -40,6 +45,9 @@ base {
 
 // Mojang ships Java 21 to end users in 1.21.1, so mods should target Java 21.
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+kotlin {
+    jvmToolchain(21)
+}
 
 neoForge {
     // Specify the version of NeoForge to use.
@@ -120,6 +128,7 @@ configurations {
 }
 
 dependencies {
+    implementation 'thedarkcolour:kotlinforforge-neoforge:5.9.0'
     implementation "curse.maven:ribbits-622967:7355196"
     implementation "curse.maven:yungs-api-neoforge-1015100:6489137"
     implementation "curse.maven:geckolib-388172:6304958"
@@ -178,6 +187,14 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
 // Include the output of "generateModMetadata" as an input directory for the build
 // this works with both building through Gradle and the IDE.
 sourceSets.main.resources.srcDir generateModMetadata
+
+tasks.register('prepareDevMod', Sync) {
+    group = 'mod development'
+    description = 'Compiles and assembles the mod output used by the VS Code launch configurations.'
+    dependsOn tasks.named('classes')
+    from sourceSets.main.output
+    into layout.buildDirectory.dir('dev-mod')
+}
 // To avoid having to run "generateModMetadata" manually, make it run on every project reload
 neoForge.ideSyncTask generateModMetadata
 
@@ -197,6 +214,12 @@ publishing {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
+}
+
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+    compilerOptions {
+        freeCompilerArgs.add('-Xjvm-default=all-compatibility')
+    } // Use the UTF-8 charset for Java compilation
 }
 
 // IDEA no longer automatically downloads sources/javadoc jars for dependencies, so we need to explicitly enable the behavior.
