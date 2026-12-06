@@ -42,7 +42,7 @@ class FishingPondTradeCatalog : SimpleJsonResourceReloadListener(GSON, "fishing_
         private val DEFAULT_TRADE = FishingPondTrade(
             ResourceLocation.fromNamespaceAndPath("ribbits_utilities", "amethyst_charcoal_to_coal"),
             listOf(
-                FishingPondTrade.Requirement(ItemStack(Items.AMETHYST_SHARD), 1),
+                FishingPondTrade.Requirement(ItemStack(Items.AMETHYST_SHARD), 3),
                 FishingPondTrade.Requirement(ItemStack(Items.CHARCOAL), 8)
             ),
             ItemStack(Items.COAL, 8),

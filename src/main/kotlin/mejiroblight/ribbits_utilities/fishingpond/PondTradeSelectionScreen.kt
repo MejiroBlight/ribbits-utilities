@@ -1,9 +1,11 @@
 package mejiroblight.ribbits_utilities.fishingpond
 
+import mejiroblight.mejiro_core.ui.AlignItems
 import mejiroblight.mejiro_core.ui.ClickEvent
 import mejiroblight.mejiro_core.ui.Display
 import mejiroblight.mejiro_core.ui.DivNode
 import mejiroblight.mejiro_core.ui.FlexDirection
+import mejiroblight.mejiro_core.ui.JustifyContent
 import mejiroblight.mejiro_core.ui.Overflow
 import mejiroblight.mejiro_core.ui.UiComponents
 import mejiroblight.mejiro_core.ui.UiContainerScreen
@@ -15,15 +17,16 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.network.chat.Component
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.world.entity.player.Inventory
-import net.minecraft.world.item.ItemStack
+import java.util.function.Supplier
 
 class PondTradeSelectionScreen(
     menu: PondTradeSelectionMenu,
     inventory: Inventory,
     title: Component
 ) : UiContainerScreen<PondTradeSelectionMenu>(menu, inventory, title) {
-    private var tradeList: DivNode? = null
     private val cards = ArrayList<DivNode>()
+    private val cardColor = "#FF171411"
+    private val selectedColor = "#FFD5A64E"
     private var displayedSelectedIndex = -1
     private var committedSelectedIndex = -1
 
@@ -35,142 +38,144 @@ class PondTradeSelectionScreen(
 
     override fun createUi(): UiNode<*> {
         cards.clear()
-        tradeList = null
         displayedSelectedIndex = menu.selectedIndex()
         committedSelectedIndex = menu.committedSelectedIndex()
 
-        val root = UiComponents.div().style(
-            UiStyle.builder().display(Display.FLEX).flexDirection(FlexDirection.COLUMN)
-                .width(imageWidth).height(imageHeight).padding(1, 2, 8, 2)
-                .backgroundColor("#FF171411").gap(5).build()
-        )
-        val panel = UiComponents.div().style(
-            UiStyle.builder().display(Display.FLEX).flexDirection(FlexDirection.COLUMN)
-                .height(0).flexGrow(1f).padding(1, 0, 2, 0).backgroundColor("#FF40362D").build()
-        )
-        root.add(panel)
-        panel.add(
-            UiComponents.div(CoreScreenUI.label(title)).style(
-                UiStyle.builder().display(Display.FLEX).height(25).padding(0, 10, 0, 10)
-                    .backgroundColor("#FF28231E").build()
-            )
-        )
-
-        val list = UiComponents.div().style(
-            UiStyle.builder().display(Display.FLEX).flexDirection(FlexDirection.COLUMN)
-                .height(0).flexGrow(1f).padding(0, 10, 0, 10).gap(CARD_GAP)
-                .overflowY(Overflow.SCROLLABLE).build()
-        )
-        tradeList = list
-        panel.add(list)
-        if (menu.tradeCount() == 0) {
-            list.add(
-                CoreScreenUI.label(Component.translatable("gui.ribbits_utilities.no_trades"))
-                    .style(UiStyle.builder().margin(10, 0, 0, 12).build())
-            )
-        } else {
-            for (index in 0 until menu.tradeCount()) cards.add(createTradeCard(index))
-            updateCardSelection()
-        }
-
-        val footer = UiComponents.div().style(
-            UiStyle.builder().display(Display.FLEX).flexDirection(FlexDirection.ROW)
-                .height(ACTION_BUTTON_HEIGHT).gap(8).margin(13, 0, 0, 0).build()
-        )
-        footer.add(UiComponents.div().style(UiStyle.builder().flexGrow(1f).build()))
-        footer.add(
-            CoreScreenUI.button(
-                Component.translatable("gui.ribbits_utilities.pond_trade_selection.apply"),
-                ACTION_BUTTON_WIDTH,
-                ACTION_BUTTON_HEIGHT
-            ) {
-                clickMenuButton(PondTradeSelectionMenu.applySelectionButtonId(displayedSelectedIndex))
-                committedSelectedIndex = displayedSelectedIndex
-                onClose()
-            }
-        )
-        footer.add(
-            CoreScreenUI.button(
-                Component.translatable("gui.ribbits_utilities.pond_trade_selection.cancel"),
-                ACTION_BUTTON_WIDTH,
-                ACTION_BUTTON_HEIGHT
-            ) {
-                clickMenuButton(PondTradeSelectionMenu.CANCEL_BUTTON_ID)
-                displayedSelectedIndex = committedSelectedIndex
-                updateCardSelection()
-                onClose()
-            }
-        )
-        footer.add(UiComponents.div().style(UiStyle.builder().flexGrow(1f).build()))
-        panel.add(footer)
-        return root
-    }
-
-    private fun createTradeCard(index: Int): DivNode {
-        val card = UiComponents.div().style(
-            UiStyle.builder().display(Display.FLEX).flexDirection(FlexDirection.COLUMN)
-                .height(CARD_HEIGHT).margin(0, 12, 0, 0).backgroundColor("#FF171411").build()
-        ).onClick { event: ClickEvent ->
-            if (event.button() != 0) return@onClick
-            displayedSelectedIndex = if (displayedSelectedIndex == index) -1 else index
-            clickMenuButton(PondTradeSelectionMenu.TRADE_BUTTON_OFFSET + index)
-            updateCardSelection()
-            event.stopPropagation()
-        }
-        tradeList!!.add(card)
-        val content = UiComponents.div().style(
-            UiStyle.builder().display(Display.FLEX).flexDirection(FlexDirection.COLUMN)
-                .height(CARD_HEIGHT - 10).margin(1).padding(3, 6, 5, 6).gap(7)
-                .backgroundColor("#FF383027").build()
-        )
-        card.add(content)
-        content.add(
+        return UiComponents.div(
+            { style ->
+                style.display(Display.FLEX)
+                    .flexDirection(FlexDirection.COLUMN)
+                    .width(imageWidth)
+                    .padding(2, 2, 2, 2)
+                    .backgroundColor("#FF171411")
+                    .gap(2)
+            },
             UiComponents.div(
-                CoreScreenUI.label(Component.translatable("gui.ribbits_utilities.trade_number", index + 1))
-                    .style(
-                        UiStyle.builder().margin(0, 0, 0, 1).textColor(CoreScreenUI.TEXT_COLOR)
-                            .fontSize(9).textShadow(true).build()
-                    )
-            ).style(UiStyle.builder().display(Display.FLEX).height(12).build())
-        )
-
-        val trade = menu.trade(index)
-        val products = UiComponents.div().style(
-            UiStyle.builder().display(Display.FLEX).flexDirection(FlexDirection.ROW).height(18).gap(4).build()
-        )
-        val ingredients = UiComponents.div().style(
-            UiStyle.builder().display(Display.FLEX).flexDirection(FlexDirection.ROW).height(18).build()
-        )
-        trade.requirements().forEach { requirement ->
-            ingredients.add(itemSlot(requirement.item().copyWithCount(requirement.count())))
-        }
-        products.add(ingredients)
-        products.add(UiComponents.div().style(UiStyle.builder().flexGrow(1f).build()))
-        products.add(CoreScreenUI.label(Component.literal("->")).style(UiStyle.builder().width(28).height(18).build()))
-        products.add(itemSlot(trade.result(), 14))
-        content.add(products)
-        return card
-    }
-
-    private fun updateCardSelection() {
-        cards.forEachIndexed { index, card ->
-            card.style(
-                UiStyle.builder().display(Display.FLEX).flexDirection(FlexDirection.COLUMN)
-                    .height(CARD_HEIGHT).margin(0, 12, 0, 0)
-                    .backgroundColor(if (index == displayedSelectedIndex) "#FFD5A64E" else "#FF171411")
-                    .build()
+                { style ->
+                    style.display(Display.FLEX)
+                        .padding(2, 0, 2, 4)
+                        .backgroundColor("#FF28231E")
+                },
+                CoreScreenUI.label(title)
+            ),
+            UiComponents.div(
+                { style ->
+                    style.display(Display.FLEX)
+                        .flexDirection(FlexDirection.COLUMN)
+                        .flexGrow(1f)
+                        .padding(5, 10, 5, 10)
+                        .gap(2)
+                        .overflowY(Overflow.SCROLLABLE)
+                },
+                UiComponents.each(
+                    menu.trades(),
+                    { style ->
+                        style.display(Display.FLEX)
+                            .flexDirection(FlexDirection.COLUMN)
+                            .gap(2)
+                            .overflowY(Overflow.SCROLLABLE)
+                    },
+                    { trade, index ->
+                        UiComponents.state(
+                            { displayedSelectedIndex },
+                            { style ->
+                                style.display(Display.FLEX)
+                                    .flexDirection(FlexDirection.COLUMN)
+                                    .backgroundColor("#FF383027")
+                                    .padding(4, 4, 8, 4)
+                                    .gap(2)
+                                    .minHeight(28)
+                                    .border(if (index == displayedSelectedIndex) "#FF766042" else "#FF1B1815", 2)
+                            },
+                            CoreScreenUI.label(
+                                Component.translatable(
+                                    "gui.ribbits_utilities.trade_number",
+                                    index + 1
+                                )
+                            ),
+                            UiComponents.div(
+                                { style ->
+                                    style.display(Display.FLEX)
+                                        .flexDirection(FlexDirection.ROW)
+                                        .alignItems(AlignItems.CENTER)
+                                        .gap(4)
+                                },
+                                UiComponents.each(
+                                    trade.requirements(),
+                                    { style ->
+                                        style.display(Display.FLEX)
+                                            .flexDirection(FlexDirection.ROW)
+                                            .alignItems(AlignItems.CENTER)
+                                            .gap(4)
+                                    },
+                                    { ingredient, _ ->
+                                        CoreScreenUI.itemSlot(
+                                            ingredient.item().copyWithCount(ingredient.count())
+                                        )
+                                    }
+                                ),
+                                UiComponents.div({ style -> style.flexGrow(1f) }),
+                                CoreScreenUI.label(Component.literal("->"))
+                                    .style(UiStyle.builder().width(28).build()),
+                                CoreScreenUI.itemSlot(trade.result())
+                            )
+                        ).onClick { event: ClickEvent ->
+                            if (event.button() != 0) return@onClick
+                            displayedSelectedIndex =
+                                if (displayedSelectedIndex == index) -1 else index
+                            clickMenuButton(PondTradeSelectionMenu.TRADE_BUTTON_OFFSET + index)
+                            event.stopPropagation()
+                        }
+                    }
+                ),
+                UiComponents.div(
+                    { style ->
+                        style.display(Display.FLEX)
+                            .flexShrink(1f)
+                            .flexDirection(FlexDirection.ROW)
+                            .gap(8)
+                            .padding(8)
+                            .alignItems(AlignItems.CENTER)
+                            .justifyContent(JustifyContent.CENTER)
+                            .children { style ->
+                                style.flexGrow(1f)
+                                    .backgroundColor("#FF383027")
+                                    .padding(8)
+                            }
+                    },
+                    UiComponents.button(
+                        Component.translatable("gui.ribbits_utilities.pond_trade_selection.apply"),
+                    ) {
+                        clickMenuButton(
+                            PondTradeSelectionMenu.applySelectionButtonId(displayedSelectedIndex)
+                        )
+                        committedSelectedIndex = displayedSelectedIndex
+                        onClose()
+                    },
+                    UiComponents.button(
+                        Component.translatable("gui.ribbits_utilities.pond_trade_selection.cancel"),
+                    ) {
+                        clickMenuButton(PondTradeSelectionMenu.CANCEL_BUTTON_ID)
+                        displayedSelectedIndex = committedSelectedIndex
+                        onClose()
+                    }
+                )
             )
-        }
+        )
     }
 
-    private fun itemSlot(stack: ItemStack, marginRight: Int = 0): DivNode {
-        val slot = UiComponents.div().style(
-            UiStyle.builder().display(Display.FLEX).width(18).height(18).margin(0, marginRight, 0, 0)
-                .padding(1).backgroundColor("#FF51473D").border("#FF1B1815", 1).build()
-        )
-        slot.add(CoreScreenUI.item(stack))
-        return slot
-    }
+    // private fun updateCardSelection() {
+    //     cards.forEachIndexed { index, card ->
+    //         card.style(
+    //             UiStyle.builder()
+    //                 .display(Display.FLEX)
+    //                 .flexDirection(FlexDirection.COLUMN)
+    //                 .margin(0, 12, 0, 0)
+    //                 .backgroundColor(if (index == displayedSelectedIndex) selectedColor else cardColor)
+    //                 .build()
+    //         )
+    //     }
+    // }
 
     private fun clickMenuButton(buttonId: Int) {
         val client = minecraft ?: return
@@ -181,10 +186,4 @@ class PondTradeSelectionScreen(
 
     override fun renderLabels(graphics: GuiGraphics, mouseX: Int, mouseY: Int) = Unit
 
-    companion object {
-        private const val CARD_HEIGHT = 48
-        private const val CARD_GAP = 5
-        private const val ACTION_BUTTON_WIDTH = 96
-        private const val ACTION_BUTTON_HEIGHT = 22
-    }
 }

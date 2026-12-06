@@ -1,9 +1,10 @@
 {
   "block.ribbits_utilities.trade_box": "取引箱",
   "block.ribbits_utilities.performance_stand_note_block": "演奏台のノートブロック",
-  "item.ribbits_utilities.ribbit_egg": "リビッツの卵",
   "book.ribbits_utilities.field_guide.name": "リビッツの手引き",
-  "book.ribbits_utilities.field_guide.landing": "リビッツの卵、釣り堀、演奏台のガイドです。マルチブロック項目の「可視化」ボタンで、ゲーム内に構造を表示できます。",
+  "book.ribbits_utilities.field_guide.landing": "釣り堀と演奏台のガイドです。マルチブロック項目の「可視化」ボタンで、ゲーム内に構造を表示できます。",
+  "message.ribbits_utilities.activation_missing_items": "起動に必要なアイテムがインベントリにありません。",
+  "message.ribbits_utilities.activation_unavailable": "このマルチブロックの起動データが設定されていません。",
   "gui.ribbits_utilities.pond_trade_selection": "取引を選択",
   "gui.ribbits_utilities.pond_trade_selection.apply": "設定",
   "gui.ribbits_utilities.pond_trade_selection.cancel": "キャンセル",

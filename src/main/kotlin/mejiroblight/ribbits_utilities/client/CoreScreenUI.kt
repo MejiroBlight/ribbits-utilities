@@ -32,8 +32,6 @@ object CoreScreenUI {
     @JvmStatic
     fun button(
         text: Supplier<Component>,
-        width: Int,
-        height: Int,
         onClick: (ClickEvent) -> Unit
     ): ButtonNode {
         val textGetter = Objects.requireNonNull(text, "text")
@@ -43,8 +41,6 @@ object CoreScreenUI {
             { event -> if (event.button() == 0) clickHandler(event) }
         ).style(
             UiStyle.builder()
-                .width(width)
-                .height(height)
                 .backgroundColor("#FF574A39")
                 .hoverBackgroundColor("#FF766042")
                 .textColor(TEXT_COLOR)
@@ -55,8 +51,36 @@ object CoreScreenUI {
     }
 
     @JvmStatic
-    fun button(text: Component, width: Int, height: Int, onClick: (ClickEvent) -> Unit): ButtonNode =
-        button(Supplier { text }, width, height, onClick)
+    fun button(text: Component, onClick: (ClickEvent) -> Unit): ButtonNode =
+        button(Supplier { text }, onClick)
+
+    @JvmStatic
+    fun button(
+        text: Supplier<Component>,
+        width: Int,
+        onClick: (ClickEvent) -> Unit
+    ): ButtonNode {
+        val textGetter = Objects.requireNonNull(text, "text")
+        val clickHandler = Objects.requireNonNull(onClick, "onClick")
+        return UiComponents.button(
+            Supplier { Objects.requireNonNull(textGetter.get(), "button text getter returned null").string },
+            { event -> if (event.button() == 0) clickHandler(event) }
+        ).style(
+            UiStyle.builder()
+                .width(width)
+                .padding(4, 8, 4, 8)
+                .backgroundColor("#FF574A39")
+                .hoverBackgroundColor("#FF766042")
+                .textColor(TEXT_COLOR)
+                .fontSize(9)
+                .textShadow(true)
+                .build()
+        )
+    }
+
+    @JvmStatic
+    fun button(text: Component, width: Int, onClick: (ClickEvent) -> Unit): ButtonNode =
+        button(Supplier { text }, width, onClick)
 
     @JvmStatic
     fun item(stack: ItemStack): ItemNode = item(Supplier { Objects.requireNonNull(stack, "stack") })
@@ -78,8 +102,6 @@ object CoreScreenUI {
         val slot = UiComponents.div().style(
             UiStyle.builder()
                 .display(mejiroblight.mejiro_core.ui.Display.FLEX)
-                .width(18)
-                .height(18)
                 .padding(1)
                 .backgroundColor("#FF51473D")
                 .border("#FF1B1815", 1)

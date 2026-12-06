@@ -53,7 +53,15 @@ class PerformanceStandStructure private constructor() : MultiblockStructure(
         private val INSTANCE = PerformanceStandStructure()
 
         @JvmStatic
-        fun tryBuild(context: UseOnContext): InteractionResult {
+        fun matches(context: UseOnContext): Boolean {
+            val rotation = INSTANCE.findMatchingRotation(context.level, context.clickedPos)
+            if (rotation < 0) return false
+            val notePos = INSTANCE.getPosition(context.clickedPos, rotation, 0, 2, 0)
+            return !context.level.getBlockState(notePos).`is`(RibbitsUtilities.PERFORMANCE_STAND_NOTE_BLOCK.get())
+        }
+
+        @JvmStatic
+        fun tryBuild(context: UseOnContext, activationItems: List<ItemStack>): InteractionResult {
             val level = context.level
             val anchor = context.clickedPos
             val rotation = INSTANCE.findMatchingRotation(level, anchor)
@@ -61,6 +69,9 @@ class PerformanceStandStructure private constructor() : MultiblockStructure(
 
             if (!level.isClientSide) {
                 val notePos = INSTANCE.getPosition(anchor, rotation, 0, 2, 0)
+                if (level.getBlockState(notePos).`is`(RibbitsUtilities.PERFORMANCE_STAND_NOTE_BLOCK.get())) {
+                    return InteractionResult.PASS
+                }
                 val originalNoteState = level.getBlockState(notePos)
                 val originalNote = level.getBlockEntity(notePos)
                 val originalNoteData = originalNote?.saveWithFullMetadata(level.registryAccess())
@@ -85,9 +96,8 @@ class PerformanceStandStructure private constructor() : MultiblockStructure(
                     return InteractionResult.FAIL
                 }
                 stand.configure(anchor, rotation, originalNoteState, originalNoteData, ribbitUuid)
+                stand.setActivationItems(activationItems)
                 INSTANCE.trackStructure(level, anchor, rotation)
-                val player = context.player
-                if (player != null && !player.abilities.instabuild) context.itemInHand.shrink(1)
             }
             return InteractionResult.sidedSuccess(level.isClientSide)
         }
@@ -161,8 +171,18 @@ class PerformanceStandStructure private constructor() : MultiblockStructure(
             if (!stand.matchesStructure(anchor, rotation)) return false
             val uuid = stand.ribbitUuid() ?: return false
             if (removingRibbit != null && removingRibbit.uuid != uuid) return false
-            if (removingRibbit == null) removeStandRibbit(level, anchor, uuid)
-            else dropStandEgg(level, removingRibbit.x, removingRibbit.y, removingRibbit.z)
+            val activationItems = stand.activationItems()
+            if (removingRibbit == null) removeStandRibbit(level, anchor, uuid, activationItems)
+            else {
+                dropStandRibbit(level, removingRibbit.x, removingRibbit.y, removingRibbit.z)
+                dropActivationItems(
+                    level,
+                    removingRibbit.x,
+                    removingRibbit.y,
+                    removingRibbit.z,
+                    activationItems
+                )
+            }
             val state = stand.originalNoteState() ?: return false
             MultiblockStructure.restoreBlock(level, notePos, state, stand.originalNoteData())
             return true
@@ -204,7 +224,12 @@ class PerformanceStandStructure private constructor() : MultiblockStructure(
             return ribbit.uuid
         }
 
-        private fun removeStandRibbit(level: Level, anchor: BlockPos, uuid: UUID) {
+        private fun removeStandRibbit(
+            level: Level,
+            anchor: BlockPos,
+            uuid: UUID,
+            activationItems: List<ItemStack>
+        ) {
             val entity = (level as? ServerLevel)?.getEntity(uuid)
             var x = anchor.x + 0.5
             var y = anchor.y + 1.0
@@ -215,13 +240,20 @@ class PerformanceStandStructure private constructor() : MultiblockStructure(
                 z = entity.z
                 if (entity is PerformanceStandRibbitEntity) entity.discardForStandRemoval() else entity.discard()
             }
-            dropStandEgg(level, x, y, z)
+            dropStandRibbit(level, x, y, z)
+            dropActivationItems(level, x, y, z, activationItems)
         }
 
-        private fun dropStandEgg(level: Level, x: Double, y: Double, z: Double) {
+        private fun dropStandRibbit(level: Level, x: Double, y: Double, z: Double) {
             val serverLevel = level as? ServerLevel ?: return
             serverLevel.sendParticles(ParticleTypes.SMOKE, x, y + 0.3, z, 16, 0.25, 0.25, 0.25, 0.02)
-            level.addFreshEntity(ItemEntity(level, x, y, z, ItemStack(RibbitsUtilities.RIBBIT_EGG.get())))
+        }
+
+        private fun dropActivationItems(level: Level, x: Double, y: Double, z: Double, items: List<ItemStack>) {
+            if (level !is ServerLevel) return
+            items.filterNot(ItemStack::isEmpty).forEach { stack ->
+                level.addFreshEntity(ItemEntity(level, x, y, z, stack.copy()))
+            }
         }
 
         private fun copyMatchingProperties(source: BlockState, initialTarget: BlockState): BlockState {

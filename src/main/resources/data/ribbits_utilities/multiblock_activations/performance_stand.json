@@ -1,0 +1,16 @@
+{
+  "requirements": [
+    {
+      "tag": "c:music_disks",
+      "count": 1
+    },
+    {
+      "item": "minecraft:cod",
+      "count": 4
+    },
+    {
+      "item": "ribbits:swamp_daisy",
+      "count": 2
+    }
+  ]
+}

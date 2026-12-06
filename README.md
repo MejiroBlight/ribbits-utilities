@@ -41,3 +41,30 @@ and Ribbits profession offers can also be toggled with
 `setRibbitProfessionTradesEnabled(boolean)`.
 `clearRegisteredFishingPondTrades()` clears trades added through this KubeJS
 API.
+
+## Multiblock activation
+
+Sneak and use a maraca on the center amethyst block of a fishing pond or
+performance stand while the required items are in your inventory. Requirements
+are loaded from datapack JSON files:
+
+- `data/ribbits_utilities/multiblock_activations/fishing_pond.json`
+- `data/ribbits_utilities/multiblock_activations/performance_stand.json`
+
+Each file contains a `requirements` array. Use `item` for an exact item or
+`tag` for an item tag; each entry also has a required `count`:
+
+```json
+{
+  "requirements": [
+    { "item": "minecraft:cod", "count": 6 },
+    { "tag": "c:music_disks", "count": 1 }
+  ]
+}
+```
+
+In Survival mode, items are consumed only when activation succeeds. The exact
+consumed stacks are saved with the multiblock and fully returned when it is
+dismantled. Creative players must still carry the requirements, but do not
+consume them. The included datapack files define the default requirements and
+can be overridden by another datapack.

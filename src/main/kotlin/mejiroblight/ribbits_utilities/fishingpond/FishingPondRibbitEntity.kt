@@ -3,7 +3,6 @@ package mejiroblight.ribbits_utilities.fishingpond
 import com.yungnickyoung.minecraft.ribbits.entity.RibbitEntity
 import com.yungnickyoung.minecraft.ribbits.entity.goal.RibbitGoHomeGoal
 import com.yungnickyoung.minecraft.ribbits.entity.goal.RibbitPlayMusicGoal
-import mejiroblight.ribbits_utilities.RibbitsUtilities
 import mejiroblight.ribbits_utilities.RibbitsUtilitiesGameplayConfig
 import mejiroblight.ribbits_utilities.music.TriggeredRibbitMusic
 import mejiroblight.ribbits_utilities.performancestand.PerformanceStandRibbitEntity
@@ -23,11 +22,9 @@ import net.minecraft.world.entity.ai.attributes.Attributes
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.level.Level
 import net.minecraft.world.phys.Vec3
-import java.util.UUID
 
 class FishingPondRibbitEntity(entityType: EntityType<RibbitEntity>, level: Level) :
     RibbitEntity(entityType, level) {
-    private val maracaHoldStarts = HashMap<UUID, Long>()
     private var triggeredMusicGoal: TriggeredMusicGoal? = null
     private var musicRequested = false
     private var musicGoalRunning = false
@@ -35,6 +32,7 @@ class FishingPondRibbitEntity(entityType: EntityType<RibbitEntity>, level: Level
     private var musicGoalTicks = 0
     private var requestedPerformanceDurationTicks = RibbitsUtilitiesGameplayConfig.musicLoopTicks()
     private var performanceStandMember = false
+    private var requestedAsBandMember = false
 
     init {
         getAttribute(Attributes.MOVEMENT_SPEED)!!.baseValue = 0.0
@@ -75,6 +73,23 @@ class FishingPondRibbitEntity(entityType: EntityType<RibbitEntity>, level: Level
 
     fun isPlayingMusicSession(): Boolean = playingInstrument
 
+    fun requestMaracaMusic(master: RibbitEntity? = null) {
+        if (!isAlive || musicGoalRunning || playingInstrument) return
+        if (master is PerformanceStandRibbitEntity &&
+            performanceStandMember && masterRibbit === master
+        ) return
+        if (master != null && master !== this) {
+            if (!master.isAlive || !master.playingInstrument || master.isBandFull) return
+            setMasterRibbit(master)
+            requestedAsBandMember = true
+        } else {
+            setMasterRibbit(this)
+            requestedAsBandMember = false
+        }
+        performanceStandMember = false
+        musicRequested = true
+    }
+
     fun forceJoinMusicFromPerformanceStand(
         performer: PerformanceStandRibbitEntity,
         loops: Int,
@@ -87,6 +102,7 @@ class FishingPondRibbitEntity(entityType: EntityType<RibbitEntity>, level: Level
         requestedPerformanceDurationTicks =
             loops.coerceIn(1, 10) * RibbitsUtilitiesGameplayConfig.musicLoopTicks()
         performanceStandMember = true
+        requestedAsBandMember = false
         entityData.set(MUSIC_VOLUME, volume.coerceIn(0.0f, 1.0f))
         setMasterRibbit(performer)
         if (!musicGoalRunning && !playingInstrument) musicRequested = true
@@ -103,29 +119,12 @@ class FishingPondRibbitEntity(entityType: EntityType<RibbitEntity>, level: Level
     }
 
     private fun updateMusicTriggers(serverLevel: ServerLevel) {
-        val gameTime = serverLevel.gameTime
-        val usingMaracas = HashSet<UUID>()
-        var maracaHeldLongEnough = false
-        for (player in serverLevel.getEntitiesOfClass(Player::class.java, boundingBox.inflate(MARACA_RANGE))) {
-            if (player.distanceToSqr(this) > MARACA_RANGE * MARACA_RANGE ||
-                !RibbitsUtilities.isUsingMaraca(player)
-            ) continue
-
-            val playerId = player.uuid
-            usingMaracas.add(playerId)
-            val startTime = maracaHoldStarts.getOrPut(playerId) { gameTime }
-            if (gameTime - startTime >= MARACA_HOLD_TICKS) maracaHeldLongEnough = true
-        }
-        maracaHoldStarts.keys.retainAll(usingMaracas)
-
         if (musicRequested || musicGoalRunning || playingInstrument) return
 
         val nearbyMaster = findNearbyMusicMaster(serverLevel)
         if (nearbyMaster != null) {
             setMasterRibbit(nearbyMaster)
-            musicRequested = true
-        } else if (maracaHeldLongEnough) {
-            setMasterRibbit(this)
+            requestedAsBandMember = true
             musicRequested = true
         }
     }
@@ -169,8 +168,20 @@ class FishingPondRibbitEntity(entityType: EntityType<RibbitEntity>, level: Level
         RibbitsUtilitiesGameplayConfig.musicLoopTicks(),
         RibbitsUtilitiesGameplayConfig.musicLoopTicks() + 1
     ) {
-        override fun canUse(): Boolean =
-            musicRequested && (super.canUse() || (isAlive && !isNoAi))
+        override fun canUse(): Boolean {
+            if (!musicRequested || !isAlive || isNoAi || isUmbrellaFalling || isDeadOrDying) return false
+            if (requestedAsBandMember) {
+                val master = masterRibbit
+                if (master == null || master === this@FishingPondRibbitEntity ||
+                    !master.isAlive || !master.playingInstrument || master.isBandFull
+                ) {
+                    musicRequested = false
+                    requestedAsBandMember = false
+                    return false
+                }
+            }
+            return true
+        }
 
         override fun canContinueToUse(): Boolean =
             musicGoalRunning &&
@@ -183,6 +194,7 @@ class FishingPondRibbitEntity(entityType: EntityType<RibbitEntity>, level: Level
                 master is PerformanceStandRibbitEntity && master.hasPendingOrPlayingMusic()
             val forcedStandMaster = performanceStandMember && master is PerformanceStandRibbitEntity
             if (
+                !requestedAsBandMember &&
                 master != null && master !== this@FishingPondRibbitEntity &&
                 (!master.isAlive ||
                     (!master.playingInstrument && !pendingStandMaster) ||
@@ -208,6 +220,7 @@ class FishingPondRibbitEntity(entityType: EntityType<RibbitEntity>, level: Level
             musicGoalTicks = 0
             requestedPerformanceDurationTicks = RibbitsUtilitiesGameplayConfig.musicLoopTicks()
             performanceStandMember = false
+            requestedAsBandMember = false
             entityData.set(MUSIC_VOLUME, 1.0f)
         }
     }
@@ -233,8 +246,6 @@ class FishingPondRibbitEntity(entityType: EntityType<RibbitEntity>, level: Level
     }
 
     companion object {
-        private const val MARACA_HOLD_TICKS = 60L
-        private const val MARACA_RANGE = 8.0
         private const val MUSIC_JOIN_RANGE = 3.0
         private val MUSIC_VOLUME: EntityDataAccessor<Float> =
             SynchedEntityData.defineId(FishingPondRibbitEntity::class.java, EntityDataSerializers.FLOAT)

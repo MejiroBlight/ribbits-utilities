@@ -1,7 +1,6 @@
 package mejiroblight.ribbits_utilities.performancestand
 
 import mejiroblight.ribbits_utilities.RibbitsUtilities
-import mejiroblight.ribbits_utilities.fishingpond.FishingPondRibbitEntity
 import net.minecraft.core.BlockPos
 import net.minecraft.core.HolderLookup
 import net.minecraft.core.particles.ParticleTypes
@@ -9,10 +8,11 @@ import net.minecraft.core.registries.Registries
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.NbtUtils
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.nbt.ListTag
+import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.entity.BlockEntity
 import net.minecraft.world.level.block.state.BlockState
-import net.minecraft.world.phys.AABB
 import java.util.UUID
 
 class PerformanceStandBlockEntity(pos: BlockPos, state: BlockState) :
@@ -28,6 +28,7 @@ class PerformanceStandBlockEntity(pos: BlockPos, state: BlockState) :
     private var ambientVolumePercent = DEFAULT_AMBIENT_VOLUME_PERCENT
     private var scheduledTime = DEFAULT_SCHEDULED_TIME
     private var scheduleEnabled = false
+    private val activationItems = ArrayList<ItemStack>()
 
     fun configure(
         anchor: BlockPos,
@@ -54,6 +55,14 @@ class PerformanceStandBlockEntity(pos: BlockPos, state: BlockState) :
     fun originalNoteState(): BlockState? = originalNoteState
     fun originalNoteData(): CompoundTag? = originalNoteData?.copy()
 
+    fun setActivationItems(stacks: List<ItemStack>) {
+        activationItems.clear()
+        stacks.filterNot(ItemStack::isEmpty).forEach { activationItems.add(it.copy()) }
+        setChanged()
+    }
+
+    fun activationItems(): List<ItemStack> = activationItems.map(ItemStack::copy)
+
     private fun checkScheduledPerformance(serverLevel: ServerLevel) {
         if (!scheduleEnabled) return
         val day = Math.floorDiv(serverLevel.dayTime, 24_000L)
@@ -68,18 +77,7 @@ class PerformanceStandBlockEntity(pos: BlockPos, state: BlockState) :
     fun inviteNearbyPonds(serverLevel: ServerLevel) {
         val uuid = ribbitUuid ?: return
         val performer = serverLevel.getEntity(uuid) as? PerformanceStandRibbitEntity ?: return
-        if (!performer.isPlayingMusicSession()) return
-        val anchor = anchor ?: return
-        val range = AABB(anchor).inflate(PERFORMANCE_RANGE.toDouble())
-        serverLevel.getEntitiesOfClass(
-            FishingPondRibbitEntity::class.java,
-            range
-        ) { entity ->
-            entity.distanceToSqr(anchor.x + 0.5, anchor.y + 0.5, anchor.z + 0.5) <=
-                PERFORMANCE_RANGE.toDouble() * PERFORMANCE_RANGE
-        }.forEach { ribbit ->
-            ribbit.forceJoinMusicFromPerformanceStand(performer, performanceLoops, volumePercent / 100.0f)
-        }
+        performer.inviteNearbyPondRibbits(serverLevel)
     }
 
     fun requestPerformance(): Boolean {
@@ -160,6 +158,9 @@ class PerformanceStandBlockEntity(pos: BlockPos, state: BlockState) :
         tag.putInt("ambient_volume_percent", ambientVolumePercent)
         tag.putInt("scheduled_time", scheduledTime)
         tag.putBoolean("schedule_enabled", scheduleEnabled)
+        val savedActivationItems = ListTag()
+        activationItems.forEach { savedActivationItems.add(it.save(registries)) }
+        tag.put("activation_items", savedActivationItems)
     }
 
     override fun loadAdditional(tag: CompoundTag, registries: HolderLookup.Provider) {
@@ -178,6 +179,12 @@ class PerformanceStandBlockEntity(pos: BlockPos, state: BlockState) :
         ambientVolumePercent = if (tag.contains("ambient_volume_percent")) tag.getInt("ambient_volume_percent").coerceIn(0, 100) else DEFAULT_AMBIENT_VOLUME_PERCENT
         scheduledTime = if (tag.contains("scheduled_time")) Math.floorMod(tag.getInt("scheduled_time"), 24_000) else DEFAULT_SCHEDULED_TIME
         scheduleEnabled = tag.getBoolean("schedule_enabled")
+        activationItems.clear()
+        val savedActivationItems = tag.getList("activation_items", CompoundTag.TAG_COMPOUND.toInt())
+        for (index in 0 until savedActivationItems.size) {
+            val stack = ItemStack.parse(registries, savedActivationItems.getCompound(index)).orElse(ItemStack.EMPTY)
+            if (!stack.isEmpty) activationItems.add(stack)
+        }
     }
 
     companion object {

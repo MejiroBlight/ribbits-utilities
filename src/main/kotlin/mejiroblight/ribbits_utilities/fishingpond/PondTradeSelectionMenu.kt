@@ -18,7 +18,7 @@ class PondTradeSelectionMenu : AbstractContainerMenu {
     private var committedSelectedIndex: Int
 
     constructor(containerId: Int, inventory: Inventory, buffer: RegistryFriendlyByteBuf) :
-        super(RibbitsUtilities.POND_TRADE_MENU.get(), containerId) {
+            super(RibbitsUtilities.POND_TRADE_MENU.get(), containerId) {
         tradeBoxPos = buffer.readBlockPos()
         val tradeCount = buffer.readVarInt()
         require(tradeCount in 0..1024) { "Invalid fishing pond trade count: $tradeCount" }
@@ -49,6 +49,7 @@ class PondTradeSelectionMenu : AbstractContainerMenu {
     fun committedSelectedIndex(): Int = committedSelectedIndex
     fun tradeCount(): Int = trades.size
     fun trade(index: Int): FishingPondTrade = trades[index]
+    fun trades(): List<FishingPondTrade> = trades
 
     override fun quickMoveStack(player: Player, slotIndex: Int): ItemStack = ItemStack.EMPTY
 
@@ -57,7 +58,7 @@ class PondTradeSelectionMenu : AbstractContainerMenu {
         if (!blockEntity.stillValid(player)) return false
         if (buttonId >= APPLY_SELECTION_BUTTON_OFFSET) {
             val index = buttonId - APPLY_SELECTION_BUTTON_OFFSET - 1
-            if (index < -1 || index >= trades.size) return false
+            if (index >= trades.size) return false
             selectedIndex.set(index)
             return applySelection()
         }

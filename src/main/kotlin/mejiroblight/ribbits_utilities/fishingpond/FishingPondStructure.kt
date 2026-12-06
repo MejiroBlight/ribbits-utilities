@@ -87,7 +87,15 @@ class FishingPondStructure private constructor() : MultiblockStructure(
         private val INSTANCE = FishingPondStructure()
 
         @JvmStatic
-        fun tryBuild(context: UseOnContext): InteractionResult {
+        fun matches(context: UseOnContext): Boolean {
+            val rotation = INSTANCE.findMatchingRotation(context.level, context.clickedPos)
+            if (rotation < 0) return false
+            val tradeBoxPos = INSTANCE.getPosition(context.clickedPos, rotation, 0, 3, 3)
+            return !context.level.getBlockState(tradeBoxPos).`is`(RibbitsUtilities.TRADE_BOX.get())
+        }
+
+        @JvmStatic
+        fun tryBuild(context: UseOnContext, activationItems: List<ItemStack>): InteractionResult {
             val level = context.level
             val anchor = context.clickedPos
             val rotation = INSTANCE.findMatchingRotation(level, anchor)
@@ -95,6 +103,9 @@ class FishingPondStructure private constructor() : MultiblockStructure(
 
             if (!level.isClientSide) {
                 val tradeBoxPos = INSTANCE.getPosition(anchor, rotation, 0, 3, 3)
+                if (level.getBlockState(tradeBoxPos).`is`(RibbitsUtilities.TRADE_BOX.get())) {
+                    return InteractionResult.PASS
+                }
                 val originalTradeBoxState = level.getBlockState(tradeBoxPos)
                 val originalTradeBox = level.getBlockEntity(tradeBoxPos)
                 if (originalTradeBox == null) {
@@ -116,6 +127,7 @@ class FishingPondStructure private constructor() : MultiblockStructure(
                     return InteractionResult.FAIL
                 }
                 marker.configure(anchor, rotation, originalTradeBoxState, originalTradeBoxData)
+                marker.setActivationItems(activationItems)
                 INSTANCE.trackStructure(level, anchor, rotation)
                 val pondRibbitUuid = spawnPondFisherman(level, anchor)
                 if (pondRibbitUuid == null) {
@@ -124,8 +136,6 @@ class FishingPondStructure private constructor() : MultiblockStructure(
                     return InteractionResult.FAIL
                 }
                 marker.setPondRibbitUuid(pondRibbitUuid)
-                val player = context.player
-                if (player != null && !player.abilities.instabuild) context.itemInHand.shrink(1)
             }
             return InteractionResult.sidedSuccess(level.isClientSide)
         }
@@ -205,8 +215,18 @@ class FishingPondStructure private constructor() : MultiblockStructure(
             if (removingRibbit != null && uuid != removingRibbit.uuid) return false
             val originalState = marker.originalTradeBoxState() ?: return false
             val originalData = marker.originalTradeBoxData()
-            if (removingRibbit == null) removePondFisherman(level, anchor, uuid)
-            else dropPondFisherman(level, removingRibbit.x, removingRibbit.y, removingRibbit.z)
+            val activationItems = marker.activationItems()
+            if (removingRibbit == null) removePondFisherman(level, anchor, uuid, activationItems)
+            else {
+                dropPondFisherman(level, removingRibbit.x, removingRibbit.y, removingRibbit.z)
+                dropActivationItems(
+                    level,
+                    removingRibbit.x,
+                    removingRibbit.y,
+                    removingRibbit.z,
+                    activationItems
+                )
+            }
             marker.dropAllContents()
             MultiblockStructure.restoreBlock(level, tradeBoxPos, originalState, originalData)
             return true
@@ -247,7 +267,12 @@ class FishingPondStructure private constructor() : MultiblockStructure(
             return ribbit.uuid
         }
 
-        private fun removePondFisherman(level: Level, anchor: BlockPos, uuid: UUID) {
+        private fun removePondFisherman(
+            level: Level,
+            anchor: BlockPos,
+            uuid: UUID,
+            activationItems: List<ItemStack>
+        ) {
             val entity = (level as? ServerLevel)?.getEntity(uuid)
             var x = anchor.x + 0.5
             var y = anchor.y + 1.0
@@ -259,12 +284,19 @@ class FishingPondStructure private constructor() : MultiblockStructure(
                 if (entity is FishingPondRibbitEntity) entity.discardForPondRemoval() else entity.discard()
             }
             dropPondFisherman(level, x, y, z)
+            dropActivationItems(level, x, y, z, activationItems)
         }
 
         private fun dropPondFisherman(level: Level, x: Double, y: Double, z: Double) {
             val serverLevel = level as? ServerLevel ?: return
             serverLevel.sendParticles(ParticleTypes.SMOKE, x, y + 0.3, z, 16, 0.25, 0.25, 0.25, 0.02)
-            level.addFreshEntity(ItemEntity(level, x, y, z, ItemStack(RibbitsUtilities.RIBBIT_EGG.get())))
+        }
+
+        private fun dropActivationItems(level: Level, x: Double, y: Double, z: Double, items: List<ItemStack>) {
+            if (level !is ServerLevel) return
+            items.filterNot(ItemStack::isEmpty).forEach { stack ->
+                level.addFreshEntity(ItemEntity(level, x, y, z, stack.copy()))
+            }
         }
 
         private fun createPattern(): MultiblockPattern {

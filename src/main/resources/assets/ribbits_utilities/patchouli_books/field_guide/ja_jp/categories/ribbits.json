@@ -1,6 +1,6 @@
 {
   "name": "リビッツ",
-  "description": "リビッツの卵と関連施設の案内です。",
-  "icon": "ribbits_utilities:ribbit_egg",
+  "description": "釣り堀と演奏台の案内です。",
+  "icon": "ribbits_utilities:trade_box",
   "sortnum": 0
 }

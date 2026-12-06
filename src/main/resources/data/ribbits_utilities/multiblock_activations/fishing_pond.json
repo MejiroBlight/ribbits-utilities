@@ -1,0 +1,16 @@
+{
+  "requirements": [
+    {
+      "item": "minecraft:cod",
+      "count": 6
+    },
+    {
+      "item": "ribbits:giant_lilypad",
+      "count": 2
+    },
+    {
+      "item": "minecraft:nautilus_shell",
+      "count": 1
+    }
+  ]
+}

@@ -5,7 +5,7 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Build the structure below, then use a Ribbit Egg on its center amethyst block. The stand does not consume fuel."
+      "text": "Build the structure below, then sneak and use a maraca on its center amethyst block while carrying 1 item from the c:music_disks tag, 4 cod, and 2 swamp daisies. In Survival mode, these items are consumed on successful activation and returned when the structure is dismantled. Creative players must still carry them, but do not consume them. The stand does not consume fuel."
     },
     {
       "type": "patchouli:text",
@@ -19,7 +19,7 @@
       "type": "patchouli:multiblock",
       "name": "Performance Stand Structure",
       "enable_visualize": true,
-      "text": "Use Visualize to preview the layout in the world. Place your cursor on the marked center block, which is the amethyst block, and use the Ribbit Egg there. The structure can face any horizontal direction.",
+      "text": "Use Visualize to preview the layout in the world. Sneak and use a maraca on the marked center amethyst block while carrying the required activation items. The structure can face any horizontal direction.",
       "multiblock": {
         "pattern": [
           ["BBB", "BBB", "BBB"],

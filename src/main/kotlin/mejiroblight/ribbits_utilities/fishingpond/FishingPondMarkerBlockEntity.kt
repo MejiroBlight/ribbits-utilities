@@ -48,6 +48,7 @@ class FishingPondMarkerBlockEntity(pos: BlockPos, state: BlockState) :
     private var durationTicks = 0
     private var fishingProgress = 0
     private var junkHopperOutputEnabled = false
+    private val activationItems = ArrayList<ItemStack>()
 
     private val progressData = object : ContainerData {
         override fun get(index: Int): Int = when (index) {
@@ -88,6 +89,14 @@ class FishingPondMarkerBlockEntity(pos: BlockPos, state: BlockState) :
     fun originalTradeBoxState(): BlockState? = originalTradeBoxState
 
     fun originalTradeBoxData(): CompoundTag? = originalTradeBoxData?.copy()
+
+    fun setActivationItems(stacks: List<ItemStack>) {
+        activationItems.clear()
+        stacks.filterNot(ItemStack::isEmpty).forEach { activationItems.add(it.copy()) }
+        setChanged()
+    }
+
+    fun activationItems(): List<ItemStack> = activationItems.map(ItemStack::copy)
 
     fun setPondRibbitUuid(pondRibbitUuid: UUID) {
         this.pondRibbitUuid = pondRibbitUuid
@@ -352,6 +361,9 @@ class FishingPondMarkerBlockEntity(pos: BlockPos, state: BlockState) :
         tag.putInt("fishing_progress", fishingProgress)
         tag.putBoolean("junk_hopper_output_enabled", junkHopperOutputEnabled)
         pondRibbitUuid?.let { tag.putUUID("pond_ribbit_uuid", it) }
+        val savedActivationItems = ListTag()
+        activationItems.forEach { savedActivationItems.add(it.save(registries)) }
+        tag.put("activation_items", savedActivationItems)
     }
 
     override fun loadAdditional(tag: CompoundTag, registries: HolderLookup.Provider) {
@@ -380,6 +392,12 @@ class FishingPondMarkerBlockEntity(pos: BlockPos, state: BlockState) :
                 }
                 items[slot] = stack
             }
+        }
+        activationItems.clear()
+        val savedActivationItems = tag.getList("activation_items", CompoundTag.TAG_COMPOUND.toInt())
+        for (index in 0 until savedActivationItems.size) {
+            val stack = ItemStack.parse(registries, savedActivationItems.getCompound(index)).orElse(ItemStack.EMPTY)
+            if (!stack.isEmpty) activationItems.add(stack)
         }
         selectedTrade = if (tag.contains("selected_trade", CompoundTag.TAG_COMPOUND.toInt())) {
             FishingPondTrade.load(tag.getCompound("selected_trade"), registries).orElse(null)

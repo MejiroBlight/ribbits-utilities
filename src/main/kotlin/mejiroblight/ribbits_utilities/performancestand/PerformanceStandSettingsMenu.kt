@@ -16,6 +16,8 @@ class PerformanceStandSettingsMenu(
     private val stand: PerformanceStandBlockEntity
 ) : AbstractContainerMenu(RibbitsUtilities.PERFORMANCE_STAND_SETTINGS_MENU.get(), containerId) {
     private val synchronizedValues = IntArray(5)
+    private val receivedSettings = BooleanArray(synchronizedValues.size)
+    private var settingsSynchronized = false
     private val settings = object : ContainerData {
         override fun get(index: Int): Int {
             val level = stand.level
@@ -23,10 +25,14 @@ class PerformanceStandSettingsMenu(
         }
 
         override fun set(index: Int, value: Int) {
-            if (index in synchronizedValues.indices) synchronizedValues[index] = value
+            if (index in synchronizedValues.indices) {
+                synchronizedValues[index] = value
+                receivedSettings[index] = true
+                settingsSynchronized = receivedSettings.all { it }
+            }
         }
 
-        override fun getCount(): Int = 16
+        override fun getCount(): Int = synchronizedValues.size
     }
 
     constructor(containerId: Int, inventory: Inventory, buffer: RegistryFriendlyByteBuf) :
@@ -43,6 +49,8 @@ class PerformanceStandSettingsMenu(
     }
 
     fun value(index: Int): Int = settings.get(index)
+
+    fun isSettingsSynchronized(): Boolean = settingsSynchronized
 
     override fun quickMoveStack(player: Player, slotIndex: Int): ItemStack = ItemStack.EMPTY
 

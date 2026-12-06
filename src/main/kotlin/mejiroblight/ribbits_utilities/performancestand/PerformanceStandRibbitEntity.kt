@@ -5,6 +5,7 @@ import mejiroblight.ribbits_utilities.music.TriggeredRibbitMusic
 import com.yungnickyoung.minecraft.ribbits.entity.RibbitEntity
 import com.yungnickyoung.minecraft.ribbits.entity.goal.RibbitGoHomeGoal
 import com.yungnickyoung.minecraft.ribbits.entity.goal.RibbitPlayMusicGoal
+import mejiroblight.ribbits_utilities.fishingpond.FishingPondRibbitEntity
 import net.minecraft.core.BlockPos
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
@@ -31,6 +32,7 @@ class PerformanceStandRibbitEntity(entityType: EntityType<RibbitEntity>, level: 
     private var removingWithStand = false
     private var musicGoalTicks = 0
     private var performanceLoops = 1
+    private var requestedAsBandMember = false
 
     init {
         getAttribute(Attributes.MOVEMENT_SPEED)!!.baseValue = 0.0
@@ -72,7 +74,21 @@ class PerformanceStandRibbitEntity(entityType: EntityType<RibbitEntity>, level: 
     fun startPerformance(loops: Int, volume: Float, ambientVolume: Float) {
         if (musicGoalRunning || !isAlive) return
         updatePerformanceSettings(loops, volume, ambientVolume)
+        requestedAsBandMember = false
         setMasterRibbit(this)
+        musicRequested = true
+    }
+
+    fun requestMaracaMusic(master: RibbitEntity? = null) {
+        if (!isAlive || musicGoalRunning || getPlayingInstrument()) return
+        if (master != null && master !== this) {
+            if (!master.isAlive || !master.playingInstrument || master.isBandFull) return
+            setMasterRibbit(master)
+            requestedAsBandMember = true
+        } else {
+            setMasterRibbit(this)
+            requestedAsBandMember = false
+        }
         musicRequested = true
     }
 
@@ -90,6 +106,23 @@ class PerformanceStandRibbitEntity(entityType: EntityType<RibbitEntity>, level: 
 
     fun hasPendingOrPlayingMusic(): Boolean = musicRequested || musicGoalRunning || getPlayingInstrument()
 
+    fun inviteNearbyPondRibbits(serverLevel: ServerLevel) {
+        if (!isPlayingMusicSession() || masterRibbit !== this) return
+        val range = PerformanceStandBlockEntity.PERFORMANCE_RANGE.toDouble()
+        serverLevel.getEntitiesOfClass(
+            FishingPondRibbitEntity::class.java,
+            boundingBox.inflate(range)
+        ) { ribbit ->
+            ribbit.distanceToSqr(this) <= range * range
+        }.forEach { ribbit ->
+            ribbit.forceJoinMusicFromPerformanceStand(
+                this,
+                performanceLoops,
+                musicVolume()
+            )
+        }
+    }
+
     override fun addAdditionalSaveData(tag: CompoundTag) {
         super.addAdditionalSaveData(tag)
         controlPos?.let { tag.putLong("stand_control_pos", it.asLong()) }
@@ -100,7 +133,7 @@ class PerformanceStandRibbitEntity(entityType: EntityType<RibbitEntity>, level: 
 
     override fun readAdditionalSaveData(tag: CompoundTag) {
         super.readAdditionalSaveData(tag)
-        setNoAi(false)
+        isNoAi = false
         getAttribute(Attributes.MOVEMENT_SPEED)!!.baseValue = 0.0
         if (tag.contains("stand_control_pos")) controlPos = BlockPos.of(tag.getLong("stand_control_pos"))
         if (tag.contains("performance_loops")) performanceLoops = tag.getInt("performance_loops").coerceIn(1, 10)
@@ -146,17 +179,30 @@ class PerformanceStandRibbitEntity(entityType: EntityType<RibbitEntity>, level: 
     }
 
     private inner class StandMusicGoal : RibbitPlayMusicGoal(this@PerformanceStandRibbitEntity, 1.0, 240, 241) {
-        override fun canUse(): Boolean =
-            musicRequested && (super.canUse() || (isAlive && !isNoAi))
+        override fun canUse(): Boolean {
+            if (!musicRequested || !isAlive || isNoAi || isUmbrellaFalling || isDeadOrDying) return false
+            if (requestedAsBandMember) {
+                val master = masterRibbit
+                if (master == null || master === this@PerformanceStandRibbitEntity ||
+                    !master.isAlive || !master.playingInstrument || master.isBandFull
+                ) {
+                    musicRequested = false
+                    requestedAsBandMember = false
+                    return false
+                }
+            }
+            return true
+        }
 
         override fun canContinueToUse(): Boolean =
             musicGoalRunning &&
-                musicGoalTicks < performanceLoops * RibbitsUtilitiesGameplayConfig.musicLoopTicks() &&
-                super.canContinueToUse()
+                    musicGoalTicks < performanceLoops * RibbitsUtilitiesGameplayConfig.musicLoopTicks() &&
+                    super.canContinueToUse()
 
         override fun start() {
             val master = getMasterRibbit()
-            if (master != null && master !== this@PerformanceStandRibbitEntity &&
+            if (!requestedAsBandMember &&
+                master != null && master !== this@PerformanceStandRibbitEntity &&
                 (!master.isAlive || !master.getPlayingInstrument() || master.isBandFull)
             ) {
                 setMasterRibbit(this@PerformanceStandRibbitEntity)
@@ -167,12 +213,8 @@ class PerformanceStandRibbitEntity(entityType: EntityType<RibbitEntity>, level: 
             musicGoalRunning = TriggeredRibbitMusic.start(this@PerformanceStandRibbitEntity)
             if (!musicGoalRunning) {
                 super.stop()
-            } else if (level() is ServerLevel && controlPos != null) {
-                val serverLevel = level() as ServerLevel
-                val pos = controlPos!!
-                if (serverLevel.getBlockEntity(pos) is PerformanceStandBlockEntity) {
-                    (serverLevel.getBlockEntity(pos) as PerformanceStandBlockEntity).inviteNearbyPonds(serverLevel)
-                }
+            } else if (level() is ServerLevel) {
+                inviteNearbyPondRibbits(level() as ServerLevel)
             }
         }
 
@@ -186,6 +228,7 @@ class PerformanceStandRibbitEntity(entityType: EntityType<RibbitEntity>, level: 
             musicRequested = false
             musicGoalRunning = false
             musicGoalTicks = 0
+            requestedAsBandMember = false
         }
     }
 
